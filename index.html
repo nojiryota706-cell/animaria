@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0a1020">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/img/img-b31666.png">
+<link rel="apple-touch-icon" href="assets/img/img-d35334.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1852,18 +1852,27 @@ padding:24px 20px 20px; display:flex; flex-direction:column; box-shadow:0 18px 5
 .pm-btns button{width:100%; padding:16px 14px; font-size:17px; font-weight:700; border-radius:12px; line-height:1.4;}
 .pm-btns button .pm-btn-main{display:block;}
 .pm-btns button .pm-btn-sub{display:block; margin-top:3px; font-size:12px; font-weight:600; line-height:1.35; opacity:.85; letter-spacing:.02em;}
-/* ================= 対戦画面：9:16ステージ =================
-   対戦画面全体をアスペクト比9:16のステージに収め、スクロールなしで
+/* ================= 対戦画面：ステージ =================
+   対戦画面全体を1つのステージに収め、スクロールなしで
    両盤面・中央パネル・操作ボタン・手札までが一画面に収まるレイアウト。
-   ステージの高さ＝画面の高さ（または幅から決まる9:16の高さ）の小さい方。
+   ステージの高さは常に見えている画面の高さ（100dvh）に一致させ、
+   手札が画面の下端にぴったり収まるようにする（縦に長い画面でも、
+   手札の下に余白が残ったりページが下へスクロールしたりしない）。
+   幅は画面幅／高さから決まる9:16換算／560pxのうち最小のもの。
    内部の縦サイズはステージ基準のcqh単位で決める。 */
 #game{container-type:size; position:relative; flex-direction:column; gap:3px; touch-action:manipulation;
 width:min(100vw, calc(100dvh * 9 / 16), 560px);
-height:min(100dvh, calc(min(100vw, 560px) * 16 / 9));
-margin:max(0px, calc((100dvh - min(100vw, 560px) * 16 / 9) / 2)) auto 0;
+height:100dvh;
+margin:0 auto;
 padding:4px 6px 6px;
 background:linear-gradient(180deg,#070c18,#0a1020 32%,#0c1834);
 border:1px solid var(--line); border-radius:16px; overflow:hidden;}
+/* 対戦画面の表示中だけ、ページ自体の縦スクロールを止める（body の
+   min-height:100vh が端末によっては見えている高さを超え、下へスクロール
+   できてしまうのを防ぐ）。クラスの付け外しは #game の display 変化を
+   監視するスクリプト側で行い、タイトル／デッキ選択／墓地一覧など他の
+   画面では付かないため、それらのスクロールには影響しない */
+body.in-battle{overflow:hidden; height:100dvh; min-height:100dvh; overscroll-behavior:none;}
 /* トップバーは常に1行分の高さに固定する。【リバース・バトル発動中】等の
    付加表示で折り返して高さが変わると、9:16ステージ内の盤面が伸縮して見えるため、
    折り返しを禁止し、はみ出す場合はフェイズ表示側を省略する。 */
@@ -3983,7 +3992,7 @@ const pr=a.play(); if(pr&&pr.catch) pr.catch(()=>{});
 }catch(e){}
 }
 /* ============ タイトル画面BGM（添付音源ファイル） ============
-   assets/audio/bgm-title.mp3 をタイトル画面（デッキ選択画面）でループ再生する。
+   assets/audio/se-d1ba82.mp3 をタイトル画面（デッキ選択画面）でループ再生する。
    楽曲は最初から最後までフェードアウトなしで綺麗に繋がるループ仕様で
    作られているため、ループ範囲は曲全体（約24秒）とする。ただしMP3の
    エンコーダ遅延により、デコード結果の先頭（と末尾）には僅かな無音が
@@ -3995,7 +4004,7 @@ const pr=a.play(); if(pr&&pr.catch) pr.catch(()=>{});
    SEボリューム0%の時は鳴らさない。
    対戦開始ボタン（チュートリアル開始も含む）を押した瞬間にフェードアウトし、
    タイトル画面へ戻ると再びフェードインして再生を再開する */
-const BGM_FILE="assets/audio/bgm-title.mp3";
+const BGM_FILE="assets/audio/se-d1ba82.mp3";
 const BGM_VOL=0.42;
 const BGM_FADE_MS=1400; /* 対戦開始時のフェードアウト時間 */
 let bgmBuffer=null, bgmLoopBuffer=null, bgmSrc=null, bgmGainNode=null, bgmEl=null;
@@ -4110,7 +4119,7 @@ loadBgmBuffer();
    B「Blizzard Kingdom」は assets/bgm-battle-b.mp3、
    C「Babylon Arts」は assets/bgm-battle-c.mp3、
    D「Mystic Grove」は assets/bgm-battle-d.mp3、
-   E「Nocturne Dread」は assets/audio/bgm-battle-e.mp3 をループ再生する。
+   E「Nocturne Dread」は assets/audio/bgm-title.mp3 をループ再生する。
    オリジナルデッキには専用のテーマ曲 assets/bgm-battle-original.mp3（約75.13秒）を
    用意し、キー"F"（自分のオリジナルデッキ）とキー"H"（オンライン対戦で相手が使う
    オリジナルデッキ）の両方がこの曲を指す。他の戦闘BGMと同じく、曲の最初から
@@ -4142,7 +4151,7 @@ loadBgmBuffer();
    通常の戦闘BGMの基準音量に係数1.2（BBGM_LATE_MUL）を掛けた上に
    BGMボリューム設定の倍率が掛かる（bgmBattleVolで曲キー"LATE"の時だけ適用）。
    決着時のフェードアウトも通常の戦闘BGMと同じ扱いとする */
-const BBGM_FILES={A:"assets/audio/bgm-battle-a.mp3", B:"assets/audio/bgm-battle-b.mp3", C:"assets/audio/bgm-battle-c.mp3", D:"assets/audio/bgm-battle-d.mp3", E:"assets/audio/bgm-battle-e.mp3", F:"assets/audio/bgm-battle-f.mp3", H:"assets/audio/bgm-battle-f.mp3", LATE:"assets/audio/bgm-battle-late.mp3"}; /* デッキ別の対戦BGMファイル＋終盤BGM（キー"LATE"）。キー"F"は自分のオリジナルデッキ、キー"H"はオンライン対戦で相手が使うオリジナルデッキで、どちらもオリジナルデッキ専用のテーマ曲（assets/bgm-battle-original.mp3、約75.13秒）を指す */
+const BBGM_FILES={A:"assets/audio/bgm-battle-a.mp3", B:"assets/audio/bgm-battle-b.mp3", C:"assets/audio/bgm-battle-c.mp3", D:"assets/audio/bgm-battle-d.mp3", E:"assets/audio/bgm-title.mp3", F:"assets/audio/bgm-battle-f.mp3", H:"assets/audio/bgm-battle-f.mp3", LATE:"assets/audio/bgm-battle-late.mp3"}; /* デッキ別の対戦BGMファイル＋終盤BGM（キー"LATE"）。キー"F"は自分のオリジナルデッキ、キー"H"はオンライン対戦で相手が使うオリジナルデッキで、どちらもオリジナルデッキ専用のテーマ曲（assets/bgm-battle-original.mp3、約75.13秒）を指す */
 const BBGM_VOL=0.42; /* タイトルBGMと同じ音量 */
 const BBGM_LATE_MUL=1.2; /* 終盤BGMの相対音量：120%。通常の戦闘BGMの基準音量（BBGM_VOL）にこの係数を掛け、その上にBGMボリューム設定の倍率が掛かる（結果画面BGMの相対50%と同じ仕組み）。通常の戦闘BGM・タイトルBGMの音量は変えない */
 const BBGM_ORIGINAL_MUL=0.7; /* オリジナルデッキのテーマ曲（キー"F"／"H"、assets/bgm-battle-original.mp3）の相対音量：70%。終盤BGMの相対120%と同じ仕組みで、この曲にだけ適用する。通常の戦闘BGMの基準音量（BBGM_VOL）にこの係数を掛け、その上にBGMボリューム設定の倍率が掛かる。他の戦闘BGM・タイトルBGM・結果画面BGM・終盤BGMの音量は変えない */
@@ -8153,11 +8162,17 @@ const dx=(toRect.left+toRect.width/2)-(fromRect.left+fromRect.width/2);
 const dy=(toRect.top+toRect.height/2)-(fromRect.top+fromRect.height/2);
 const sc=Math.min(1.25, Math.max(.45, toRect.width/Math.max(fromRect.width,1)));
 el.style.transition="transform "+dur+"ms cubic-bezier(.3,.65,.3,1), opacity "+dur+"ms ease";
+/* イラストの読み込み・デコードが終わってから飛ばし始める（最大240msだけ待つ）。
+   先読み済みのカードでは待ち時間はゼロで従来通りのテンポで移動する。
+   これにより、読み込みが間に合わずイラストが空欄のままカードが移動し、
+   墓地へ落ちたカードを目視で確認できない、という事態を防ぐ */
+return artReady(src, 240).then(()=>new Promise(res=>{
 requestAnimationFrame(()=>{ requestAnimationFrame(()=>{
 el.style.transform="translate("+dx+"px,"+dy+"px) scale("+sc+") rotate("+(opts.spin||0)+"deg)";
 el.style.opacity=".96";
 });});
-return new Promise(res=>setTimeout(()=>{ el.remove(); res(); }, dur+30));
+setTimeout(()=>{ el.remove(); res(); }, dur+30);
+}));
 }
 /* capture rects around a state change: call before mutation, then flyAfter with post-render rects */
 function captureZone(act, side, idx){ return rectOfEl(zoneEl(act,side,idx)); }
@@ -8223,10 +8238,13 @@ setTimeout(()=>{ el.remove(); }, 320);
    デッキからカードが1枚めくれて、そのまま画面中央へ移動してイラストがアップで表示される
    （中央表示ではカードイラストのみを表示する）。中央表示までを待機し、
    そこから小さくなりながら手札へ収まる動きは待機せずに次の処理へ進む */
-function playDrawReveal(fromRect, card){
+async function playDrawReveal(fromRect, card){
 playSe("paper"); /* 紙をめくる：ドロー演出（カードがめくれて手札へ収まる） */
-if(!fromRect||SET.anim==="off") return Promise.resolve();
-if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
+if(!fromRect||SET.anim==="off") return;
+if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+/* めくれた瞬間にイラストが空欄にならないよう、表面イラストの準備完了を
+   短時間（最大260ms）だけ待ってから演出を始める。先読み済みなら即開始する */
+await artReady("assets/"+card.def+".jpg", 260);
 const d=DEF[card.def];
 return new Promise(res=>{
 const el=document.createElement("div");
@@ -11871,6 +11889,7 @@ hidePromptModal();
 tutor = isTutorial? {stage:"intro", adv:false}: null;
 if(isTutorial) rigTutorialDecks();
 lastCpuKey=G.players[1].deckKey; /* この対戦で実際に戦うCPUデッキを記録（結果画面の「もう一度対戦」用） */
+artPreloadBattleDecks(); /* 両デッキのイラストを最優先で先読みし、ドロー／ダメージでカードが移動する時にイラストが空欄にならないようにする */
 $("#setup").style.display="none"; $("#howto").style.display="none"; $("#cardlist").style.display="none";
 $("#game").style.display="flex"; window.scrollTo(0,0);
 log("対戦開始：あなた＝"+DECKS[SET.deck].name+"／CPU＝"+DECKS[G.players[1].deckKey].name);
@@ -12226,8 +12245,103 @@ return "yes";
 return options[0].value;
 }
 
+/* ============ カードイラストの先読み ============
+   カードイラスト（約900×1200px・1枚数百KB）は、表示される瞬間に初めて
+   読み込むと回線・デコードが間に合わず、ドローやデッキ→墓地の移動演出で
+   イラスト部分が空欄のままカードが動いてしまう。特に纏まったダメージで
+   複数枚が連続して墓地へ落ちる場面では、落ちたカードを目視で確認できない。
+   そこで、タイトル画面の表示中に全カードのイラストを裏側で先読み＋デコード
+   しておき、デッキ選択・対戦開始のタイミングで使うデッキ分を最優先に
+   切り替える。移動演出（flyCard／playDrawReveal）は開始前にそのカードの
+   準備完了を短時間だけ待つため、先読みが済んでいれば待ち時間はゼロになる。
+   データセーバー（Save-Data）が有効な端末では全件の先読みは行わず、
+   対戦で使う両デッキ分だけを先読みする */
+const artPreloadImgs={}; /* src -> 先読みした Image（準備完了の判定に使う） */
+const artPreloadDone=new Set();
+const artPreloadBusy=new Set();
+let artPreloadQueue=[];
+const ART_PRELOAD_MAX=4; /* 同時読み込み数（回線を圧迫しすぎない範囲） */
+function artSrcOf(def){ return "assets/"+def+".jpg"; }
+function artPreloadPump(){
+while(artPreloadBusy.size<ART_PRELOAD_MAX&&artPreloadQueue.length){
+const src=artPreloadQueue.shift();
+if(artPreloadDone.has(src)||artPreloadBusy.has(src)) continue;
+artPreloadBusy.add(src);
+const img=new Image();
+const fin=()=>{ artPreloadBusy.delete(src); artPreloadDone.add(src); artPreloadImgs[src]=img; artPreloadPump(); };
+img.onload=()=>{ if(img.decode) img.decode().then(fin,fin); else fin(); };
+img.onerror=fin; /* 読めなかった場合も詰まらせず次へ進む（表示時に通常読み込みされる） */
+img.src=src;
+}
+}
+function artPreload(srcs, front){
+const fresh=[];
+for(const src of srcs){ if(src&&!artPreloadDone.has(src)&&!artPreloadBusy.has(src)&&fresh.indexOf(src)<0) fresh.push(src); }
+if(fresh.length){
+if(front) artPreloadQueue=fresh.concat(artPreloadQueue.filter(s=>fresh.indexOf(s)<0));
+else for(const src of fresh){ if(artPreloadQueue.indexOf(src)<0) artPreloadQueue.push(src); }
+}
+artPreloadPump();
+}
+function artPreloadDeck(key){
+const dk=DECKS[key]; if(!dk) return;
+artPreload(dk.cards.map(c=>artSrcOf(c.id)), true);
+}
+/* 対戦中の両プレイヤーのデッキ（実物インスタンス＋デッキ定義）のイラストを最優先で先読みする */
+function artPreloadBattleDecks(){
+if(typeof G==="undefined"||!G||!G.players) return;
+const srcs=["assets/img/img-27086c.jpg"];
+for(const pl of G.players){ if(!pl) continue;
+const insts=(pl.deck||[]).concat(pl.hand||[]);
+for(const inst of insts){ if(inst) srcs.push(artSrcOf(inst.def)); }
+const dk=DECKS[pl.deckKey]; if(dk) for(const c of dk.cards) srcs.push(artSrcOf(c.id));
+}
+artPreload(srcs, true);
+}
+/* 指定イラストが表示可能な状態（取得＋デコード完了）になるまで最大 timeoutMs だけ待つ。
+   先読み済みなら即座に解決する。失敗・時間切れでも必ず解決し、演出を止めない */
+function artReady(src, timeoutMs){
+const img=artPreloadImgs[src];
+if(img&&img.complete&&img.naturalWidth>0){ return img.decode? img.decode().catch(()=>{}) : Promise.resolve(); }
+return new Promise(res=>{
+let done=false; const fin=()=>{ if(!done){ done=true; res(); } };
+const im=new Image();
+im.onload=()=>{ artPreloadDone.add(src); artPreloadImgs[src]=im; if(im.decode) im.decode().then(fin,fin); else fin(); };
+im.onerror=fin;
+im.src=src;
+setTimeout(fin, timeoutMs||240);
+});
+}
+/* タイトル画面の裏で全カードイラスト＋盤面背景を先読みする（カード裏面→選択中デッキ→他デッキ→盤面背景の順） */
+function artPreloadAll(){
+const order=["assets/img/img-27086c.jpg"];
+const first=(SET.deck&&DECKS[SET.deck])? SET.deck: "A";
+for(const k of [first,"A","B","C","D","E"]){ const dk=DECKS[k]; if(dk) for(const c of dk.cards) order.push(artSrcOf(c.id)); }
+for(const k of ["A","B","C","D","E"]) order.push("assets/board-"+k.toLowerCase()+".jpg");
+order.push("assets/board-original.jpg");
+artPreload(order, false);
+}
+if(!(navigator.connection&&navigator.connection.saveData)){
+if(document.readyState==="complete") setTimeout(artPreloadAll, 500);
+else window.addEventListener("load", ()=>setTimeout(artPreloadAll, 500));
+}
+/* ============ 対戦画面表示中のスクロール固定 ============
+   #game の表示・非表示は、対戦開始／タイトルへ戻る／墓地一覧の開閉／
+   オンライン対戦の開始など全ての経路でインラインスタイルの display
+   切替によって行われる。その変化を監視し、対戦画面が見えている間だけ
+   body.in-battle を付けてページの縦スクロールを止める（CSS側の同名
+   ルールを参照）。他の画面ではクラスが付かないため影響しない。
+   あわせて、対戦画面が表示されたら両デッキのイラスト先読みを促す
+   （オンライン対戦など startGame を通らない経路の保険） */
+(function(){
+const gEl=$("#game"); if(!gEl||typeof MutationObserver==="undefined") return;
+const sync=()=>{ const on=gEl.style.display==="flex"; document.body.classList.toggle("in-battle", on); if(on) artPreloadBattleDecks(); };
+new MutationObserver(sync).observe(gEl, {attributes:true, attributeFilter:["style"]});
+sync();
+})();
+
 /* ============ SETUP WIRING ============ */
-function pickDeck(k){ playSe("deck"); SET.deck=k; ["A","B","C","D","E","F"].forEach(x=>$("#pick"+x).classList.toggle("sel", x===k)); } /* デッキ選択音：デッキ選択カードのタップ */
+function pickDeck(k){ playSe("deck"); SET.deck=k; ["A","B","C","D","E","F"].forEach(x=>$("#pick"+x).classList.toggle("sel", x===k)); if(DECKS[k]) artPreloadDeck(k); } /* デッキ選択音：デッキ選択カードのタップ。選んだデッキのイラストは優先的に先読みする */
 /* ============ デッキ詳細（デッキ選択画面の各デッキ項目の「詳細を見る」） ============
    指定したデッキについて、採用カードの種類と枚数を墓地一覧と同じ見た目で一覧表示する。
    選択中のデッキ以外も開ける（開いてもデッキの選択状態は変わらない）。
