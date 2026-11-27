@@ -2716,8 +2716,27 @@ if(rbgmGainNode) rbgmGainNode.gain.value=bgmResultVol();
 if(bgmEl) bgmEl.volume=bgmTitleVol();
 if(bbgmEl) bbgmEl.volume=bgmBattleVol();
 if(rbgmEl) rbgmEl.volume=bgmResultVol();
-if(bgmMul()>0) startTitleBgm(); /* タイトル表示中なら鳴らし始める（再生中なら音量の再設定のみ） */
+if(bgmMul()>0) bgmEnsureScene(); /* 現在のシーンで鳴るべきBGMを開始／再開する（再生中なら音量の再設定のみ） */
 }catch(e){}
+}
+/* ============ BGMシーン管理（どのBGMが鳴るべきかの一元管理） ============
+   以前は「タイトル画面が表示中かどうか」の推測と、画面遷移ごとの個別の
+   フェードアウト呼び出しだけでBGMを切り替えていたため、次のような不安定さが
+   あった：対戦開始の暗転演出中（タイトル画面がまだ表示中）にタップすると、
+   フェードアウト中のタイトルBGMが全音量へ復活し、そのまま対戦中も流れ続ける／
+   逆に対戦BGMの停止が遷移経路によって漏れ、タイトル画面で直前の対戦曲が
+   流れる／タイトルへ戻ってもタイトルBGMが鳴り始めないことがある。
+   そこで「今どの画面のBGMが鳴るべきか」を bgmScene（"title"／"battle"／
+   "result"／"none"）に一元化し、画面遷移の入口でのみ更新する。
+   ・startTitleBgm／startBattleBgm／playResultBgm がシーンを進める
+   ・fadeOutTitleBgm／fadeOutBattleBgm／stopBattleBgmNow がシーンを "none" へ戻す
+   ・タップ等の音声解錠処理は bgmEnsureScene 経由で「現在のシーンのBGM」だけを
+     （再）開始し、別のシーンのBGMを勝手に鳴らし始めたり復活させたりしない
+   ・開始側でも、別シーンのBGMが残って鳴っていたら止める（自己回復） */
+let bgmScene="title";
+function bgmEnsureScene(){
+if(bgmScene==="title") startTitleBgm();
+else if(bgmScene==="battle") startBattleBgm();
 }
 /* ============ Web Audio SE再生基盤（遅延対策） ============
    従来のAudio要素方式は、鳴らすたびに読み込み・再生準備が入り、特にプログラム側から
@@ -2770,14 +2789,24 @@ return true;
    リスナはwindowのキャプチャ段階に付け、ボタン等の要素側で伝播が止められても
    必ず届くようにする。対象イベントも pointerdown だけでなく touchend／click まで
    広げる（端末やWebViewによってはタップの解錠が効くイベントが異なるため）。
-   リスナは消さずに残し、BGMが実際に鳴り始めるまでタップのたびに再試行する */
+   リスナは消さずに残し、BGMが実際に鳴り始めるまでタップのたびに再試行する。
+   ただし再試行で開始するのは「現在のシーン（bgmScene）のBGM」だけとする：
+   以前はここから常時 startTitleBgm を呼んでいたため、対戦開始の暗転演出中の
+   タップでフェードアウト中のタイトルBGMが復活し、対戦中も流れ続けていた */
 function unlockAudioOnFirstTouch(){
 ensureAC(); preloadSeBuffers();
-if(AC&&AC.state==="suspended"){ const pr=AC.resume(); if(pr&&pr.then) pr.then(function(){ startTitleBgm(); }); }
-startTitleBgm();
+if(AC&&AC.state==="suspended"){ const pr=AC.resume(); if(pr&&pr.then) pr.then(function(){ bgmEnsureScene(); }); }
+bgmEnsureScene();
 }
 ["pointerdown","touchstart","touchend","mousedown","click","keydown"].forEach(function(ev){
 window.addEventListener(ev, unlockAudioOnFirstTouch, {passive:true, capture:true});
+});
+/* アプリ／タブへ戻ってきた時も、現在のシーンのBGMが止まったままにならないよう
+   コンテキストの再開とシーンBGMの再開を試みる（次のタップを待たずに復帰させる） */
+document.addEventListener("visibilitychange", function(){
+if(document.hidden) return;
+try{ if(AC&&AC.state==="suspended") AC.resume(); }catch(e){}
+bgmEnsureScene();
 });
 preloadSeBuffers();
 const seCache={};
@@ -4015,7 +4044,7 @@ function loadBgmBuffer(){
 if(!ensureAC()) return;
 fetch(BGM_FILE).then(function(r){ return r.arrayBuffer(); })
 .then(function(ab){ return AC.decodeAudioData(ab); })
-.then(function(buf){ bgmBuffer=buf; bgmLoopBuffer=buildBgmLoopBuffer(); if(bgmWanted) startTitleBgm(); })
+.then(function(buf){ bgmBuffer=buf; bgmLoopBuffer=buildBgmLoopBuffer(); if(bgmWanted&&bgmScene==="title") startTitleBgm(); })
 .catch(function(){});
 }
 /* デコード結果の両端にある無音（エンコーダ遅延・末尾パディング）を取り除いた
@@ -4051,9 +4080,11 @@ return out;
 }catch(e){ return null; }
 }
 function startTitleBgm(){
+bgmScene="title"; /* BGMシーン：タイトル画面（鳴るべきBGMはタイトルBGM） */
 bgmWanted=true;
 if(bgmMul()<=0) return; /* BGMボリューム0%の時は鳴らさない */
 if(!titleBgmScreenActive()) return;
+if(bbgmSrc||(bbgmEl&&!bbgmEl.paused)) fadeOutBattleBgm(); /* 対戦BGMが残って鳴っていたら止める（タイトル画面で直前の対戦曲が流れる不具合への保険） */
 if(bgmStopTimer){ clearTimeout(bgmStopTimer); bgmStopTimer=null; }
 if(bgmSrc){ /* Web Audioで再生中（またはフェードアウト中）なら音量を戻すだけ */
 if(bgmGainNode&&AC){ const t=AC.currentTime; bgmGainNode.gain.cancelScheduledValues(t); bgmGainNode.gain.setTargetAtTime(bgmTitleVol(),t,0.25); }
@@ -4095,6 +4126,7 @@ if(bgmEl){ try{ bgmEl.pause(); }catch(e){} }
 }
 /* 対戦開始と同時に呼ぶ：約1.4秒かけてスッとフェードアウトし、終わったら停止する */
 function fadeOutTitleBgm(){
+if(bgmScene==="title") bgmScene="none"; /* BGMシーン：タイトル画面を離れる。以後のタップでタイトルBGMが復活しないようにする */
 bgmWanted=false;
 if(bgmSrc&&bgmGainNode&&AC){
 const t=AC.currentTime;
@@ -4182,7 +4214,7 @@ if(!ensureAC()) return;
 Object.keys(BBGM_FILES).forEach(function(key){
 fetch(BBGM_FILES[key]).then(function(r){ return r.arrayBuffer(); })
 .then(function(ab){ return AC.decodeAudioData(ab); })
-.then(function(buf){ bbgmBuffers[key]=buf; bbgmLoopBuffers[key]=buildBattleBgmLoopBuffer(buf); if(bbgmWanted&&bbgmKey===key) startBattleBgm(); })
+.then(function(buf){ bbgmBuffers[key]=buf; bbgmLoopBuffers[key]=buildBattleBgmLoopBuffer(buf); if(bbgmWanted&&bbgmKey===key&&bgmScene==="battle") startBattleBgm(); })
 .catch(function(){});
 });
 }
@@ -4218,9 +4250,11 @@ return out;
 }catch(e){ return null; }
 }
 function startBattleBgm(){
+bgmScene="battle"; /* BGMシーン：対戦中（鳴るべきBGMは対戦BGM） */
 bbgmWanted=true;
 if(bgmMul()<=0) return; /* BGMボリューム0%の時は鳴らさない */
 if(!battleBgmScreenActive()) return;
+if(bgmSrc||(bgmEl&&!bgmEl.paused)) fadeOutTitleBgm(); /* タイトルBGMが残って鳴っていたら止める（対戦中にタイトルBGMが流れる不具合への保険） */
 if(bbgmStopTimer){ clearTimeout(bbgmStopTimer); bbgmStopTimer=null; }
 if(bbgmSrc){ /* Web Audioで再生中（またはフェードアウト中）なら音量を戻すだけ */
 if(bbgmGainNode&&AC){ const t=AC.currentTime; bbgmGainNode.gain.cancelScheduledValues(t); bbgmGainNode.gain.setTargetAtTime(bgmBattleVol(),t,0.25); }
@@ -4248,6 +4282,7 @@ if(!bbgmEl||bbgmElKey!==bbgmKey){ if(bbgmEl){ try{ bbgmEl.pause(); }catch(e){} }
 bbgmEl.volume=bgmBattleVol(); const pr=bbgmEl.play(); if(pr&&pr.catch) pr.catch(()=>{});
 }
 function stopBattleBgmNow(){
+if(bgmScene==="battle") bgmScene="none"; /* BGMシーン：対戦BGMは鳴らさない状態へ（直後にstartBattleBgmが呼ばれる場合はそちらで "battle" に戻る） */
 if(bbgmStopTimer){ clearTimeout(bbgmStopTimer); bbgmStopTimer=null; }
 if(bbgmSrc){ try{ bbgmSrc.stop(); }catch(e){} try{ bbgmSrc.disconnect(); }catch(e){} bbgmSrc=null; }
 if(bbgmGainNode){ try{ bbgmGainNode.disconnect(); }catch(e){} bbgmGainNode=null; }
@@ -4259,6 +4294,7 @@ if(bbgmEl){ try{ bbgmEl.pause(); }catch(e){} }
    演出の開始からゆっくり下がって演出の終了と同時に無音になる */
 function fadeOutBattleBgm(fadeMs){
 const ms=(typeof fadeMs==="number"&&fadeMs>0)? fadeMs: BBGM_FADE_MS;
+if(bgmScene==="battle") bgmScene="none"; /* BGMシーン：対戦を離れる。以後のタップで対戦BGMが復活しないようにする */
 bbgmWanted=false; bbgmPending=null; /* 開始保留中（先行・後行決定中）に中断・終了した場合も、後から鳴り出さないようにする */
 if(bbgmSrc&&bbgmGainNode&&AC){
 const t=AC.currentTime;
@@ -4317,6 +4353,7 @@ stopResultBgmPlayback();
 }
 /* 結果画面BGMを1回だけ再生する（kind＝"win"：勝利／"lose"：敗北）。ループしない */
 function playResultBgm(kind){
+bgmScene="result"; /* BGMシーン：結果画面（鳴るべきBGMは結果画面BGMのみ） */
 rbgmWanted=kind;
 if(bgmMul()<=0) return; /* BGMボリューム0%の時は鳴らさない */
 stopResultBgmPlayback(); /* 前回の再生が残っていれば止めてから頭出しする */
