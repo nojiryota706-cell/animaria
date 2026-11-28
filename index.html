@@ -24,6 +24,13 @@ color-scheme:dark;
 --red:#e0574a; --blue:#4a90d9;
 --screen-top-inset:max(54px, env(safe-area-inset-top, 0px));
 --screen-bottom-inset:max(10px, calc(env(safe-area-inset-bottom, 0px) - 22px));
+/* 別ウィンドウ（モーダル類）の下端余白：対戦画面の「ログ」ボタン
+   （#game #btnLog：padding上下2px＋font-size11px×line-height1.25＋枠線で
+   高さ約20px）と同程度の大きさ分を、画面下端から空ける。
+   別ウィンドウは上端も対戦画面と同じ --screen-top-inset のラインより
+   上には一切出さず、オーバーレイ自体を上端ライン〜この下端余白の
+   帯の中に収め、パネルの最大高も帯の高さに合わせて縮める */
+--window-bottom-inset:max(22px, calc(env(safe-area-inset-bottom, 0px) - 12px));
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;}
@@ -104,9 +111,9 @@ animation:gameSubShine 6s ease-in-out infinite;}
 .edit-verdict.ng{color:#ff9a8f;}
 .edit-note{color:var(--sub); font-size:12.5px; line-height:1.7; margin-bottom:12px;}
 /* デッキ編集のヘルプ窓：全画面オーバーレイ。開いている間は内側・外側を問わずどこをタップしても閉じる */
-#editHelpModal{position:fixed; inset:0; z-index:80; background:rgba(4,8,20,.55); display:none; align-items:center; justify-content:center; padding:18px;}
+#editHelpModal{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:80; background:rgba(4,8,20,.55); display:none; align-items:center; justify-content:center; padding:18px;}
 #editHelpModal.on{display:flex;}
-#editHelpModal .eh-panel{width:min(440px,92vw); background:var(--panel); border:1.5px solid var(--gold); border-radius:14px; padding:18px 20px 16px; box-shadow:0 16px 44px rgba(0,0,0,.7);}
+#editHelpModal .eh-panel{width:min(440px,92vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 36px); overflow-y:auto; background:var(--panel); border:1.5px solid var(--gold); border-radius:14px; padding:18px 20px 16px; box-shadow:0 16px 44px rgba(0,0,0,.7);}
 #editHelpModal .eh-title{font-weight:800; font-size:15px; color:var(--gold2); margin-bottom:8px;}
 #editHelpModal .eh-panel p{color:var(--ink); font-size:13.5px; line-height:1.8; margin:0;}
 #btnViewCustom{margin-bottom:4px;}
@@ -1475,13 +1482,13 @@ animation:deckLossFloat 1.65s ease-out forwards;}
 .slot.pop{animation:popin.3s ease;}
 .no-anim.slot.hit,.no-anim.slot.pop{animation:none;}
 /* ---- 処理通知（手前に出てスッとフェードアウトする別ウィンドウ） ---- */
-#notice{position:fixed; inset:0; z-index:77; display:flex; align-items:flex-start; justify-content:center; padding:12px 18px 18px; pointer-events:none; opacity:0; transition:opacity .38s ease;}
+#notice{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:77; display:flex; align-items:flex-start; justify-content:center; padding:12px 18px 18px; pointer-events:none; opacity:0; transition:opacity .38s ease;}
 /* 「CPUが考えています」表示時だけ、他の全ての解説系ウィンドウ（カード詳細74／墓地一覧・
    ログ66／対決65／CPU効果解説44／各種モーダル76等）より下のレイヤーに置き、
    同時表示でも他のウィンドウを覆わないようにする */
 #notice.cpu-thinking{z-index:30;}
 #notice.on{opacity:1;}
-#notice .nt-panel{width:min(400px,92vw); background:rgba(16,27,56,.62); border:1.5px solid var(--gold); border-radius:14px; padding:16px 18px 14px; text-align:center; box-shadow:0 16px 44px rgba(0,0,0,.7); transform:scale(.96); transition:transform .3s ease; backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);}
+#notice .nt-panel{width:min(400px,92vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 30px); overflow-y:auto; background:rgba(16,27,56,.62); border:1.5px solid var(--gold); border-radius:14px; padding:16px 18px 14px; text-align:center; box-shadow:0 16px 44px rgba(0,0,0,.7); transform:scale(.96); transition:transform .3s ease; backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);}
 #notice.on .nt-panel{transform:scale(1);}
 #notice .nt-msg{font-weight:800; font-size:17px; color:var(--gold2); line-height:1.45;}
 #notice .nt-msg:empty{display:none;}
@@ -1519,31 +1526,31 @@ background:rgba(10,18,40,.95); border:1.5px solid var(--gold); border-radius:999
    パネル以外の部分はタップを通す。枠外のどこをタッチしても詳細が閉じ、
    マナゾーン・手札・墓地をタップした場合はそれぞれの詳細へ切り替わる
    （閉じる／切り替えの判定は onTap と document のクリック監視が担う） */
-#detailModal{position:fixed; inset:0; z-index:74; background:transparent; pointer-events:none; display:none; align-items:center; justify-content:center; padding:14px;}
+#detailModal{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:74; background:transparent; pointer-events:none; display:none; align-items:center; justify-content:center; padding:14px;}
 #detailModal.on{display:flex;}
 #detailModal .dm-panel{pointer-events:auto;}
 /* 手札カードの詳細表示中は手札欄を暗転させず、モーダルの余白部分はタップを通す。
    これにより詳細を閉じずに、手札の他カードをタップしてそのまま詳細を切り替えられる */
 #detailModal.hand-detail{background:transparent; pointer-events:none; align-items:flex-start; padding:10px 14px;}
-#detailModal.hand-detail .dm-panel{pointer-events:auto; max-height:calc(100dvh - 150px);}
+#detailModal.hand-detail .dm-panel{pointer-events:auto; max-height:calc(100dvh - var(--screen-top-inset) - 150px);}
 /* マナゾーンのカード詳細も手札詳細と同様に背景を透過させて盤面タップを通す。
    これにより詳細を閉じずに、手札・マナゾーンの別カードをタップしてそのまま詳細を切り替えられる */
 #detailModal.mana-detail{background:transparent; pointer-events:none; align-items:flex-start; padding:10px 14px;}
-#detailModal.mana-detail .dm-panel{pointer-events:auto; max-height:calc(100dvh - 150px);}
+#detailModal.mana-detail .dm-panel{pointer-events:auto; max-height:calc(100dvh - var(--screen-top-inset) - 150px);}
 /* 戦闘フェイズ中に開くカード詳細（攻撃指示ボタンが表示される画面）のパネル高さ上限。
    表示位置は下のdm-top／dm-low（タップしたカードの側で決まる）が担う */
-#detailModal.battle-detail .dm-panel{max-height:90vh;}
+#detailModal.battle-detail .dm-panel{max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 28px);}
 /* カード詳細の表示位置も解説ウィンドウと同じ原則で、タップしたカードがある盤面の反対側に出す。
    自分のカードは相手の盤面上（上部）、相手のカードは自分の盤面上（下部）に表示し、
    見ているカード自体をウィンドウで覆わない */
 #detailModal.dm-top{align-items:flex-start; padding:10px 14px;}
 #detailModal.dm-low{align-items:flex-end; padding:10px 14px;}
-#detailModal.dm-low .dm-panel{max-height:calc(100dvh - 120px);}
+#detailModal.dm-low .dm-panel{max-height:calc(100dvh - var(--window-bottom-inset) - 120px);}
 /* 墓地一覧から開いた詳細は、どちらの墓地でも画面の下部に表示する
    （一覧の上部や「対戦に戻る」ボタンを詳細で覆わないようにするため） */
 #detailModal.grave-detail{align-items:flex-end; padding:10px 14px;}
-#detailModal.grave-detail .dm-panel{max-height:calc(100dvh - 120px);}
-.dm-panel{width:min(480px,95vw); max-height:90vh; overflow-y:auto; background:var(--panel); border:2px solid var(--gold); border-radius:16px; padding:14px; box-shadow:0 18px 54px rgba(0,0,0,.7); animation:pmIn .2s ease;}
+#detailModal.grave-detail .dm-panel{max-height:calc(100dvh - var(--window-bottom-inset) - 120px);}
+.dm-panel{width:min(480px,95vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 28px); overflow-y:auto; background:var(--panel); border:2px solid var(--gold); border-radius:16px; padding:14px; box-shadow:0 18px 54px rgba(0,0,0,.7); animation:pmIn .2s ease;}
 .dm-head{display:flex; align-items:flex-start; gap:10px;}
 .dm-head .d-name{flex:1; font-weight:800; font-size:16.5px; line-height:1.4;}
 .dm-body{display:flex; gap:12px; margin-top:10px;}
@@ -1579,18 +1586,18 @@ animation:manaWordBlink 2.8s ease-in-out infinite;}
    開く時は素早くズームイン、閉じる時は素早くズームアウトする。
    演出オフ（.no-anim）／モーション軽減の時はアニメーションなしで瞬時に切り替える */
 .dm-zoomable{cursor:pointer;}
-#artZoom{position:fixed; inset:0; z-index:80; background:rgba(2,4,10,.97); display:none; align-items:center; justify-content:center;}
+#artZoom{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:80; background:rgba(2,4,10,.97); display:none; align-items:center; justify-content:center;}
 #artZoom.on{display:flex;}
-#artZoom img{width:100vw; height:100dvh; object-fit:contain; display:block; animation:artZoomIn .22s ease-out;}
+#artZoom img{width:100%; height:100%; object-fit:contain; display:block; animation:artZoomIn .22s ease-out;}
 #artZoom.closing img{animation:artZoomOut .18s ease-in forwards;}
 @keyframes artZoomIn{from{transform:scale(.5); opacity:.35;} to{transform:scale(1); opacity:1;}}
 @keyframes artZoomOut{from{transform:scale(1); opacity:1;} to{transform:scale(.5); opacity:.35;}}
 .no-anim #artZoom img{animation:none;}
 @media (prefers-reduced-motion: reduce){#artZoom img{animation:none;}}
 /* ---- 対戦結果モーダル ---- */
-#resultModal{position:fixed; inset:0; z-index:81; background:rgba(4,7,16,.88); display:none; align-items:center; justify-content:center; padding:16px;}
+#resultModal{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:81; background:rgba(4,7,16,.88); display:none; align-items:center; justify-content:center; padding:16px;}
 #resultModal.on{display:flex;}
-.rm-panel{width:min(420px,94vw); background:var(--panel); border:2px solid var(--gold); border-radius:16px; padding:22px 18px 18px; text-align:center; box-shadow:0 18px 54px rgba(0,0,0,.7); animation:pmIn .22s ease;}
+.rm-panel{width:min(420px,94vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 32px); overflow-y:auto; background:var(--panel); border:2px solid var(--gold); border-radius:16px; padding:22px 18px 18px; text-align:center; box-shadow:0 18px 54px rgba(0,0,0,.7); animation:pmIn .22s ease;}
 .rm-panel .rb{font-size:34px; font-weight:800; letter-spacing:.1em;}
 .rm-panel .rb.win{color:var(--gold2);}.rm-panel .rb.lose{color:#ff9a8f;}.rm-panel .rb.draw{color:var(--sub);}
 .rm-panel .rm-sub{color:var(--sub); margin:8px 0 16px; font-size:13px;}
@@ -1606,9 +1613,9 @@ animation:manaWordBlink 2.8s ease-in-out infinite;}
 .cpu-hand-row{display:flex; align-items:flex-start; gap:6px;}
 .cpu-hand-row .cpu-hand{flex:1;}
 #btnLog{flex:none;}
-#logwin{position:fixed; inset:0; z-index:66; background:rgba(4,7,16,.88); display:none; align-items:center; justify-content:center; padding:14px;}
+#logwin{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:66; background:rgba(4,7,16,.88); display:none; align-items:center; justify-content:center; padding:14px;}
 #logwin.on{display:flex;}
-.log-panel{width:min(480px,94vw); max-height:82vh; background:var(--panel); border:1px solid var(--gold); border-radius:14px; display:flex; flex-direction:column; overflow:hidden;}
+.log-panel{width:min(480px,94vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 28px); background:var(--panel); border:1px solid var(--gold); border-radius:14px; display:flex; flex-direction:column; overflow:hidden;}
 .log-head{display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-bottom:1px solid var(--line); font-weight:800; color:var(--gold2); letter-spacing:.06em; flex:none;}
 .log-head button{font-size:17px; line-height:1; padding:4px 11px;}
 .log-list{overflow-y:auto; padding:8px 12px 12px; font-size:12.5px; color:var(--sub);}
@@ -1684,7 +1691,7 @@ font-family:"Cinzel",serif; font-weight:800; font-size:9.5px; letter-spacing:.08
 /* ---- チュートリアル：ナレーションウィンドウ（専用モーダル） ----
    表示中はウィンドウ外を暗くし、ウィンドウ外のタップは全て無効。
    ウィンドウ自体のタップで次のナレーション／手順へ進む */
-#narrModal{position:fixed; inset:0; z-index:90; background:rgba(2,4,10,.68); display:none; align-items:center; justify-content:center; padding:18px;}
+#narrModal{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:90; background:rgba(2,4,10,.68); display:none; align-items:center; justify-content:center; padding:18px;}
 /* ---- チュートリアル中の「タイトルに戻る」「ログ」 ----
    両ボタンは専用ドックへ移さず、通常対戦と全く同じ場所（CPU側ラベルの右端）・
    同じ大きさのまま使う。その代わり、チュートリアル中の全画面オーバーレイ
@@ -1726,7 +1733,7 @@ body.tut-on:has(#showdown.on) #game .side-btns{pointer-events:auto;}
 @media (prefers-reduced-motion: reduce){.vol-tick.sel::before{animation:none; opacity:1;}}
 .set-note{color:var(--sub); font-size:12px; margin-top:8px;}
 #narrModal.on{display:flex;}
-#narrModal .narr-win{pointer-events:auto; width:min(560px,94vw); background:linear-gradient(180deg,#12244d,#0b1734); border:2px solid var(--gold); border-radius:14px; padding:20px 20px 14px; box-shadow:0 18px 50px rgba(0,0,0,.65); cursor:pointer;}
+#narrModal .narr-win{pointer-events:auto; width:min(560px,94vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 36px); overflow-y:auto; background:linear-gradient(180deg,#12244d,#0b1734); border:2px solid var(--gold); border-radius:14px; padding:20px 20px 14px; box-shadow:0 18px 50px rgba(0,0,0,.65); cursor:pointer;}
 #narrModal .narr-label{font-size:11px; font-weight:700; letter-spacing:.14em; color:var(--gold2); margin-bottom:8px;}
 #narrModal .narr-txt{font-size:15.5px; line-height:1.75; color:#eef3ff; white-space:pre-line; min-height:3.2em;}
 #narrModal .narr-hint{margin-top:12px; text-align:right; font-size:12px; font-weight:700; color:#bcd7ff; animation:narrHintPulse 1.2s ease-in-out infinite;}
@@ -1735,7 +1742,7 @@ body.tut-on:has(#showdown.on) #game .side-btns{pointer-events:auto;}
 @keyframes tutorBlinkAnim{0%,100%{box-shadow:0 0 0 2px rgba(255,210,63,.25), 0 0 6px 2px rgba(255,210,63,.15);}50%{box-shadow:0 0 0 4px rgba(255,210,63,.95), 0 0 22px 8px rgba(255,210,63,.55);}}
 .tutor-blink{animation:tutorBlinkAnim .95s ease-in-out infinite !important; border-color:#ffd23f !important; position:relative; z-index:8;}
 @media (prefers-reduced-motion: reduce){ .tutor-blink{animation:none !important; outline:3px solid #ffd23f; outline-offset:1px;} #narrModal .narr-hint{animation:none;} }
-.toast{position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#1a2a52; border:1px solid var(--gold);
+.toast{position:fixed; left:50%; bottom:var(--window-bottom-inset); transform:translateX(-50%); background:#1a2a52; border:1px solid var(--gold);
 color:var(--ink); padding:9px 16px; border-radius:999px; font-size:13px; z-index:80; display:none; max-width:92vw; text-align:center;}
 .toast.clickable{cursor:pointer; text-decoration:underline; text-underline-offset:3px;}
 /* ---- デッキ0枚の敗北演出 ----
@@ -1799,9 +1806,9 @@ box-shadow:0 10px 28px rgba(0,0,0,.65), 0 0 0 1px rgba(0,0,0,.4); will-change:tr
 .slot.pulse{animation:slotPulse .55s ease;}
 .no-anim .slot.pulse{animation:none;}
 /* ---- showdown (先行・後行決定) ---- */
-#showdown{position:fixed; inset:0; z-index:65; background:rgba(4,7,16,.88); display:none; align-items:center; justify-content:center; padding:16px;}
+#showdown{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:65; background:rgba(4,7,16,.88); display:none; align-items:center; justify-content:center; padding:16px;}
 #showdown.on{display:flex;}
-.sd-box{width:min(430px,94vw); text-align:center;}
+.sd-box{width:min(430px,94vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 32px); overflow-y:auto; text-align:center;}
 .sd-title{font-family:"Cinzel",serif; letter-spacing:.24em; text-indent:.24em; color:var(--gold2); font-size:15px; font-weight:800; margin-bottom:18px;}
 .sd-arena{display:flex; align-items:flex-start; justify-content:center; gap:10px;}
 .sd-side{flex:1; max-width:150px;}
@@ -1840,9 +1847,9 @@ text-shadow:0 0 26px rgba(217,180,91,.55), 0 3px 0 #6b5316, 0 6px 22px rgba(0,0,
 @keyframes bannerSlide{0%{opacity:0; transform:translateX(72vw);}13%{opacity:1; transform:translateX(0);}55%{opacity:1; transform:translateX(0);}77%{opacity:0; transform:translateX(-72vw);}100%{opacity:0; transform:translateX(-72vw);}}
 @media (prefers-reduced-motion: reduce){#turnBanner.show .tb-text{animation-duration:.5s;}}
 /* ---- effect prompt modal (効果発動の確認ウィンドウ) ---- */
-#promptModal{position:fixed; inset:0; z-index:76; background:rgba(4,7,16,.84); display:none; align-items:center; justify-content:center; padding:16px;}
+#promptModal{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:76; background:rgba(4,7,16,.84); display:none; align-items:center; justify-content:center; padding:16px;}
 #promptModal.on{display:flex;}
-.pm-panel{width:min(480px,94vw); max-height:88vh; background:var(--panel); border:2px solid var(--gold); border-radius:16px;
+.pm-panel{width:min(480px,94vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 32px); background:var(--panel); border:2px solid var(--gold); border-radius:16px;
 padding:24px 20px 20px; display:flex; flex-direction:column; box-shadow:0 18px 54px rgba(0,0,0,.7); animation:pmIn .22s ease;}
 .no-anim .pm-panel{animation:none;}
 @keyframes pmIn{from{opacity:0; transform:scale(.93) translateY(10px);}to{opacity:1; transform:scale(1) translateY(0);}}
@@ -1951,11 +1958,11 @@ background-repeat:no-repeat; background-size:cover; background-position:center c
 #game .board[data-bg="F"]::before{background-image:url("assets/board-original.jpg");} /* オリジナルデッキ専用の盤面背景（星空と黄金の幾何学模様） */
 #game .board[data-bg="H"]::before{background-image:url("assets/board-original.jpg");} /* オンライン対戦で相手が使うオリジナルデッキ用（同じ専用背景） */
 /* ---- オンライン対戦（段階2） ---- */
-#netThinkBar{position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:90; background:rgba(10,16,30,.92); border:1px solid var(--gold); color:#ffe9b0; border-radius:999px; padding:7px 16px; font-size:13.5px; font-weight:700; display:none; pointer-events:none; box-shadow:0 4px 18px rgba(0,0,0,.45);}
+#netThinkBar{position:fixed; top:calc(var(--screen-top-inset) + 6px); left:50%; transform:translateX(-50%); z-index:90; background:rgba(10,16,30,.92); border:1px solid var(--gold); color:#ffe9b0; border-radius:999px; padding:7px 16px; font-size:13.5px; font-weight:700; display:none; pointer-events:none; box-shadow:0 4px 18px rgba(0,0,0,.45);}
 #netThinkBar.on{display:block;}
-#netDcOverlay{position:fixed; inset:0; z-index:95; background:rgba(4,7,16,.88); display:none; align-items:center; justify-content:center; padding:16px;}
+#netDcOverlay{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:95; background:rgba(4,7,16,.88); display:none; align-items:center; justify-content:center; padding:16px;}
 #netDcOverlay.on{display:flex;}
-#netDcOverlay .ndc-panel{background:var(--panel); border:1.5px solid var(--gold); border-radius:16px; padding:22px 20px; max-width:420px; width:100%; text-align:center;}
+#netDcOverlay .ndc-panel{background:var(--panel); border:1.5px solid var(--gold); border-radius:16px; padding:22px 20px; max-width:420px; width:100%; max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 32px); overflow-y:auto; text-align:center;}
 #netDcOverlay .ndc-title{font-size:18px; font-weight:800; margin-bottom:10px;}
 #netDcOverlay .ndc-msg{font-size:14px; line-height:1.7; color:var(--ink);}
 #netDcOverlay .ndc-count{font-size:34px; font-weight:800; color:var(--gold2); margin:10px 0;}
