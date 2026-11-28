@@ -4066,14 +4066,17 @@ const pr=a.play(); if(pr&&pr.catch) pr.catch(()=>{});
    SEボリューム0%の時は鳴らさない。
    対戦開始ボタン（チュートリアル開始も含む）を押した瞬間にフェードアウトし、
    タイトル画面へ戻ると再びフェードインして再生を再開する
-   再生開始はコンテキストが "running" の時に限る：タイトルBGMの開始は
-   初回タップと同時に行われるため、その時点ではコンテキストはまだ再開途中
-   （停止中）で、止まったまま開始したソースはiOSでは再開後も鳴らないことが
-   ある。しかもソース自体は残るため、以後のタップは全て「再生中」と誤判定
-   されて作り直されず、タイトルBGMだけが二度と鳴らなくなっていた（対戦BGMは
-   コンテキストが十分に起きた後で開始されるため影響を受けなかった）。
-   復帰の瞬間は onstatechange が拾って開始し直すため、開始を "running" まで
-   遅らせても鳴り始めが遅れることはない */
+   再生は対戦BGM／SEと全く同じバッファ再生に統一する（Audio要素の予備経路は
+   バッファのデコードが終わるまでのつなぎに限る）。実測で判明した無音の
+   原因は次の通り：かつて Web Audio での開始をコンテキストが "running" の
+   時に限っていたため、タイトルBGMの開始機会である初回タップでは（その
+   同期時点ではまだ再開途中）必ず Audio 要素の予備経路に落ち、その後は
+   要素の「再生中（paused=false）」判定が Web Audio 経路を塞ぎ続けた。
+   その要素は iOS では無音のまま固まるため、対戦を終えてコンテキストが
+   十分に起きた状態でタイトルへ戻っても早戻りに吸われ、タイトルBGMだけが
+   決定的に鳴らなかった。要素はバッファが用意できた時点で必ず破棄し、
+   Web Audio での開始はコンテキストの状態を問わず行う（停止中に開始した
+   ソースは再開と同時に鳴り始める。初回タップのSEが同じ方式で鳴っている） */
 const BGM_FILE="assets/audio/se-d1ba82.mp3";
 const BGM_VOL=0.42;
 const BGM_FADE_MS=1400; /* 対戦開始時のフェードアウト時間 */
@@ -4155,21 +4158,31 @@ if(bgmSrc){ /* Web Audioで再生中（またはフェードアウト中）な�
 if(bgmGainNode&&AC){ const t=AC.currentTime; bgmGainNode.gain.cancelScheduledValues(t); bgmGainNode.gain.setTargetAtTime(bgmTitleVol(),t,0.25); }
 return;
 }
-if(bgmEl&&!bgmEl.paused){ /* Audio要素で実際に再生中なら音量を戻すだけ */
+if(bgmEl&&bgmBuffer){ /* バッファが用意できている場合は Audio 要素の予備経路を
+   畳んで、下の Web Audio 経路（対戦BGM・SEと同じバッファ再生）へ一本化する。
+   要素の paused は当てにならない：iOS では再生開始が受理されず無音のままでも
+   paused が false になることがあり、「要素が再生中」という判定で Web Audio
+   経路を塞ぐと、タップのたびにその早戻りへ吸われて二度と鳴らなくなる。
+   実測でも、初回タップの時点ではコンテキストがまだ "running" になっておらず
+   Web Audio 経路は常に素通りされ、以後は要素の早戻りだけが残っていた */
+try{ bgmEl.pause(); }catch(e){} bgmEl=null;
+}
+if(bgmEl&&!bgmEl.paused){ /* バッファ未準備の間だけ、Audio要素で実際に再生中なら音量を戻すだけ */
 if(bgmElFadeTimer){ clearInterval(bgmElFadeTimer); bgmElFadeTimer=null; } bgmEl.volume=bgmTitleVol();
 return;
 }
-if(bgmEl&&bgmBuffer){ /* ページ読み込み直後などユーザー操作の外で作られ、再生を拒否されて
-   止まったままのフォールバック要素が残っていると、それを「再生中」と誤判定して
-   Web Audio側が二度と始まらなくなる。止まっている要素は破棄し、下のWeb Audio経路で鳴らし直す */
-try{ bgmEl.pause(); }catch(e){} bgmEl=null;
-}
-/* Web Audioでの開始は、コンテキストが "running" の時だけ行う。停止中
-   （"suspended"／"interrupted"）に開始したソースは、iOSでは再開後も鳴らない
-   まま残り続け、以後の開始処理が全て「再生中」の早戻りに吸われてしまう。
-   停止中は下の Audio 要素の予備経路に任せ、"running" へ復帰した瞬間に
-   onstatechange 経由でここへ戻ってきて Web Audio で開始し直す */
-if(bgmBuffer&&ensureAC()&&AC.state==="running"){
+/* Web Audioでの開始は、コンテキストの状態（"running" かどうか）を問わず行う
+   （対戦BGM／結果画面BGM／SE のバッファ再生と同じ方式）。停止中に開始した
+   ソースは止まったまま待機し、コンテキストが再開した時点でそのまま鳴り始める
+   ――初回タップで鳴るSEがこの方式で問題なく再生されている。再開の試行は
+   ensureAC とタップ時の解錠処理が担い、"running" へ復帰した瞬間にも
+   onstatechange 経由でここへ戻ってきて音量が再設定される。
+   以前は "running" の時だけ Web Audio で開始する作りだったため、初回タップ
+   （＝タイトルBGMの唯一の開始機会）では必ず Audio 要素の予備経路に落ち、
+   その要素が iOS で無音のまま固まると、対戦後でコンテキストが十分に
+   起きている状態でも要素の早戻りに吸われ続け、タイトルBGMだけが
+   決定的に鳴らなかった */
+if(bgmBuffer&&ensureAC()){
 try{
 bgmGainNode=AC.createGain(); bgmGainNode.gain.value=0; bgmGainNode.connect(AC.destination);
 bgmSrc=AC.createBufferSource(); bgmSrc.loop=true; bgmSrc.loopStart=0;
