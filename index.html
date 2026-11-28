@@ -2646,7 +2646,14 @@ return parts.join("／");
 let AC=null;
 /* Web Audioの共有コンテキスト。iOS等ではユーザー操作まではsuspendedになるため、
    生成と同時にresumeも試みる（呼び出し側はタップ等の操作起点であることが多い） */
-function ensureAC(){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+function ensureAC(){ try{ if(!AC){ AC=new (window.AudioContext||window.webkitAudioContext)();
+/* コンテキストが "running" へ復帰した瞬間に、現在のシーンのBGMを開始／再開する。
+   iOSでは割り込みやアプリ復帰で "interrupted" のまま固まることがあり、復帰しても
+   次のタップまで誰もBGMの再開を試みず無音のままになるため、状態変化自体を
+   復帰の合図にする（状態変化が起きるのは読み込み完了後なので、後方で定義される
+   bgmEnsureScene を呼んでも問題ない） */
+AC.onstatechange=function(){ if(AC&&AC.state==="running"){ try{ bgmEnsureScene(); }catch(e){} } };
+}
 if(AC.state!=="running"){ const pr=AC.resume(); if(pr&&pr.catch) pr.catch(function(){}); } }catch(e){} return AC; } /* 再開は "suspended" の時だけでは不十分：iOS（ホーム画面アプリ／Safari）では割り込みやアプリ復帰の際にコンテキストが "interrupted" 状態のまま固まることがあり、その状態では従来チェックに引っかからず二度と resume されず、BGM・SEが無音のままになっていた。running 以外では常に再開を試みる */
 function beep(f,dur,type){ if(seMul()<=0) return; try{ ensureAC();
 const o=AC.createOscillator(), g=AC.createGain(); o.type=type||"sine"; o.frequency.value=f||520;
@@ -2817,6 +2824,7 @@ return true;
    タップでフェードアウト中のタイトルBGMが復活し、対戦中も流れ続けていた */
 function unlockAudioOnFirstTouch(){
 ensureAC(); preloadSeBuffers();
+if(typeof loadBgmBuffer==="function") loadBgmBuffer(); /* タイトルBGMのバッファが、読み込み時のデコード失敗で用意できていない場合は、ユーザー操作のタイミングで再読み込みする */
 if(AC&&AC.state!=="running"){ const pr=AC.resume(); if(pr&&pr.then) pr.then(function(){ bgmEnsureScene(); }); } /* "suspended" だけでなく "interrupted"（iOSの割り込み状態）でも再開し、再開できたらシーンBGMを開始する */
 bgmEnsureScene();
 }
@@ -4059,15 +4067,20 @@ const BGM_FILE="assets/audio/se-d1ba82.mp3";
 const BGM_VOL=0.42;
 const BGM_FADE_MS=1400; /* 対戦開始時のフェードアウト時間 */
 let bgmBuffer=null, bgmLoopBuffer=null, bgmSrc=null, bgmGainNode=null, bgmEl=null;
+let bgmSrcStartedAt=-1; /* Web Audioソースを開始した時点のコンテキスト時刻（割り込み等で時間軸を失ったソースの検出用） */
 let bgmWanted=false; /* タイトル画面にいてBGMを鳴らすべき状態かどうか */
 let bgmStopTimer=null, bgmElFadeTimer=null;
 function titleBgmScreenActive(){ const s=$("#setup"); return !!s && s.style.display!=="none"; }
+let bgmLoadStamp=0; /* タイトルBGMバッファの最終読み込み試行時刻（多重読み込み防止と、失敗時の再試行間隔の管理） */
 function loadBgmBuffer(){
+if(bgmBuffer) return; /* 用意できていれば再読み込みしない */
+const now=Date.now(); if(now-bgmLoadStamp<3000) return; /* 読み込みの多重実行は防ぐ。ただし失敗・無応答のまま固まっても3秒後には再試行できる */
 if(!ensureAC()) return;
+bgmLoadStamp=now;
 fetch(BGM_FILE).then(function(r){ return r.arrayBuffer(); })
 .then(function(ab){ return AC.decodeAudioData(ab); })
 .then(function(buf){ bgmBuffer=buf; bgmLoopBuffer=buildBgmLoopBuffer(); if(bgmWanted&&bgmScene==="title") startTitleBgm(); })
-.catch(function(){});
+.catch(function(){ bgmLoadStamp=0; /* 失敗を握り潰して終わりにしない：次回の呼び出し（タップ時など）ですぐ再試行できるようにする。iOSでは、生成直後で停止中のコンテキストに対する decodeAudioData が失敗することがあり、従来は読み込み時のこの1回の失敗でタイトルBGMが二度と鳴らなくなっていた */ });
 }
 /* デコード結果の両端にある無音（エンコーダ遅延・末尾パディング）を取り除いた
    ループ専用バッファを作る。無音の判定は全チャンネルの最大振幅が閾値未満の範囲。
@@ -4107,8 +4120,17 @@ bgmWanted=true;
 if(bgmMul()<=0) return; /* BGMボリューム0%の時は鳴らさない */
 if(!titleBgmScreenActive()) return;
 ensureAC(); /* コンテキストが "suspended"／"interrupted" のまま固まっていたら再開を試みる（下の「再生中なら音量を戻すだけ」の早戻り経路でも、止まったままのソースが鳴り出せるように） */
+if(!bgmBuffer) loadBgmBuffer(); /* バッファが用意できていない場合は再読み込みを試みる（用意できるまでは下の Audio 要素の予備経路で鳴らす） */
 if(bbgmSrc||(bbgmEl&&!bbgmEl.paused)) fadeOutBattleBgm(); /* 対戦BGMが残って鳴っていたら止める（タイトル画面で直前の対戦曲が流れる不具合への保険） */
 if(bgmStopTimer){ clearTimeout(bgmStopTimer); bgmStopTimer=null; }
+if(bgmSrc&&AC&&AC.state==="running"&&bgmSrcStartedAt>=0&&AC.currentTime<bgmSrcStartedAt-0.25){
+/* コンテキストの時計がソースの開始位置より手前に戻っている＝割り込み等で再生の
+   時間軸が失われ、このソースはもう鳴らない（鳴り出すとしても随分先になる）。
+   「再生中」と誤判定して音量を戻すだけで済ませると永遠に無音になるため、
+   捨てて下の経路で作り直す */
+try{ bgmSrc.stop(); }catch(e){} try{ bgmSrc.disconnect(); }catch(e){} bgmSrc=null; bgmSrcStartedAt=-1;
+if(bgmGainNode){ try{ bgmGainNode.disconnect(); }catch(e){} bgmGainNode=null; }
+}
 if(bgmSrc){ /* Web Audioで再生中（またはフェードアウト中）なら音量を戻すだけ */
 if(bgmGainNode&&AC){ const t=AC.currentTime; bgmGainNode.gain.cancelScheduledValues(t); bgmGainNode.gain.setTargetAtTime(bgmTitleVol(),t,0.25); }
 return;
@@ -4128,7 +4150,7 @@ bgmGainNode=AC.createGain(); bgmGainNode.gain.value=0; bgmGainNode.connect(AC.de
 bgmSrc=AC.createBufferSource(); bgmSrc.loop=true; bgmSrc.loopStart=0;
 if(bgmLoopBuffer){ bgmSrc.buffer=bgmLoopBuffer; bgmSrc.loopEnd=bgmLoopBuffer.duration; }
 else { bgmSrc.buffer=bgmBuffer; bgmSrc.loopEnd=bgmBuffer.duration; }
-bgmSrc.connect(bgmGainNode); bgmSrc.start();
+bgmSrc.connect(bgmGainNode); bgmSrcStartedAt=AC.currentTime; bgmSrc.start();
 bgmGainNode.gain.setTargetAtTime(bgmTitleVol(), AC.currentTime, 0.3); /* ふわりとフェードイン */
 return;
 }catch(e){ bgmSrc=null; bgmGainNode=null; }
@@ -4142,7 +4164,7 @@ bgmEl.volume=bgmTitleVol(); const pr=bgmEl.play(); if(pr&&pr.catch) pr.catch(()=
 }
 function stopTitleBgmNow(){
 if(bgmStopTimer){ clearTimeout(bgmStopTimer); bgmStopTimer=null; }
-if(bgmSrc){ try{ bgmSrc.stop(); }catch(e){} try{ bgmSrc.disconnect(); }catch(e){} bgmSrc=null; }
+if(bgmSrc){ try{ bgmSrc.stop(); }catch(e){} try{ bgmSrc.disconnect(); }catch(e){} bgmSrc=null; } bgmSrcStartedAt=-1;
 if(bgmGainNode){ try{ bgmGainNode.disconnect(); }catch(e){} bgmGainNode=null; }
 if(bgmElFadeTimer){ clearInterval(bgmElFadeTimer); bgmElFadeTimer=null; }
 if(bgmEl){ try{ bgmEl.pause(); }catch(e){} }
