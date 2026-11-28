@@ -2348,7 +2348,7 @@ B:{name:"Blizzard Kingdom", cards:[
 {id:"b-garelto", name:"氷塊の森番ガレルト", rank:0, power:2, n:2, fx:"garelto", txt:"このカードが相手のモンスターの攻撃によって破壊された時、相手のデッキの上からカードを2枚墓地へ送る。", grave:["shield",0], gtxt:"墓地トップに置かれているプレイヤーは、相手モンスターに自分のモンスターが攻撃された時に発生する超過ダメージを受けない。"},
 {id:"b-miria", name:"凍てつく呪術師ミリア", rank:0, power:2, n:2, fx:"miria", txt:"自分のターンの召喚フェイズに1度、自分の墓地の中の墓地効果がシールドのカード1枚を墓地トップに置くことができる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"b-alvin", name:"白銀の剣士アルヴィン", rank:0, power:2, n:2, fx:"alvin", txt:"このカードが相手の攻撃を受けて破壊された時、マナカードを1枚消費することで、自分の墓地にあるRANK0のカード1枚をモンスターとして自分のフィールドゾーンに召喚できる。", grave:["weak",1], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－1される。"},
-{id:"b-valter", name:"氷獄の暗殺者ヴァルター", rank:0, power:2, n:2, fx:"valter", txt:"自分のターンの召喚フェイズに、マナカードを1枚消費することで、相手のモンスター1体を破壊できる。", grave:["weak",1], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－1される。"},
+{id:"b-valter", name:"氷獄の暗殺者ヴァルター", rank:0, power:2, n:2, fx:"valter", txt:"自分の召喚フェイズに1度、マナカードを1枚消費することで、相手のフィールドゾーンのモンスター1体を破壊できる。", grave:["weak",1], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－1される。"},
 {id:"b-lulu", name:"身代わりの氷人形ルルー", rank:0, power:1, n:2, fx:"lulu", txt:"相手のモンスターから攻撃を受ける時、このカードを手札に戻し、手札からルルー以外のRANK0のカード1枚をモンスターとして自分のフィールドゾーンに召喚して、戦闘を再開させる。再開した戦闘では、召喚したモンスターの効果を発動してもよい。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"b-sieg", name:"氷結の騎士ジークフリート", rank:1, power:3, n:2, fx:"sieg", txt:"自分のフィールドゾーンにこのカード以外のモンスターが存在する場合、相手はこのカードしか攻撃できない。", grave:["shield",0], gtxt:"墓地トップに置かれているプレイヤーは、相手モンスターに自分のモンスターが攻撃された時に発生する超過ダメージを受けない。"},
 {id:"b-bern", name:"豪雪の老司祭ベルンハルト", rank:1, power:3, n:2, fx:"bern", txt:"自分のターンの召喚フェイズに1度、自分の墓地の中の墓地効果がウィーク・ダウンのカード1枚を墓地トップに置くことができる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
@@ -2466,7 +2466,7 @@ function mkInst(defId){ return {uid:uidSeq++, def:defId};}
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=a[i];a[i]=a[j];a[j]=t;} return a;}
 function buildDeck(key){ const list=[]; DECKS[key].cards.forEach(c=>{ for(let i=0;i<c.n;i++) list.push(mkInst(c.id));}); return shuffle(list);}
 function newPlayer(deckKey){ return {deckKey, deck:buildDeck(deckKey), hand:[], field:[null,null,null], mana:[null,null,null],
-grave:[], attacked:{}, attackCount:{}, cantAttack:{}, tempAdd:{}, tempZero:{}, tempSet:{}, valkHit:{}, turns:0, summoned:false, leoLock:false, cocytusUsed:false, battleFxUsed:{}, azulDebuff:0, bonusSummons:0, noAttackTurn:false, godtreeUsed:false, sourceUsed:false, weaselUsed:false, skullUsed:false, arkUsed:false, tempFoeWeak:0, warlockUsed:false, cyclopsUsed:false, graveSwapUsed:{}};}
+grave:[], attacked:{}, attackCount:{}, cantAttack:{}, tempAdd:{}, tempZero:{}, tempSet:{}, valkHit:{}, turns:0, summoned:false, leoLock:false, cocytusUsed:false, battleFxUsed:{}, azulDebuff:0, bonusSummons:0, noAttackTurn:false, godtreeUsed:false, sourceUsed:false, weaselUsed:false, valterUsed:false, skullUsed:false, arkUsed:false, tempFoeWeak:0, warlockUsed:false, cyclopsUsed:false, graveSwapUsed:{}};}
 /* 1ターンに攻撃できる回数：通常は1回。アポカリプス・エヴォルヴは2回、ディマイズは3回 */
 function attackLimit(inst){ const f=DEF[inst.def].fx; return f==="e-evolve"? 2: f==="e-demise"? 3: 1; }
 /* アポカリプス系統：このカードの攻撃によって相手プレイヤーに発生するダメージは常に0になる */
@@ -10751,9 +10751,9 @@ log("ヘヴン・ゲイズの効果を発動。");
 await putGraveCardToTop(p,"reverse", async doSwap=>{ await playGraveSwapFx(p, inst, doSwap); }); return true;
 }
 if(kind==="valter"){
-/* 自分のターンの召喚フェイズでのみ発動できる */
-if(G.turn!==p||G.phase!=="summon"||manaCount(p)<1||!destroyableFoes(p).length) return false;
-await payMana(p,1);
+/* 自分の召喚フェイズに1度だけ発動できる（使用済みフラグはターン開始時にリセットされる） */
+if(pl.valterUsed||G.turn!==p||G.phase!=="summon"||manaCount(p)<1||!destroyableFoes(p).length) return false;
+await payMana(p,1); pl.valterUsed=true;
 let target=destroyableFoes(p)[0];
 if(p===0&&destroyableFoes(p).length>1){
 mode={type:"target", foeSide:1-p, legalTargets:destroyableFoes(p).map(m=>m.uid),
@@ -11049,7 +11049,7 @@ const add=(label,kind,ok,when)=>{ btns.push({label, cls:"small", kind, when:when
 if(d.fx==="miria"&&inSummon) add("効果：シールドを墓地トップへ（召喚フェイズに1度）","miria", graveTopSwapAvailable(p,"shield")&&!pl.graveSwapUsed[inst.uid], "summon");
 if(d.fx==="bern"&&inSummon) add("効果：ウィーク・ダウンを墓地トップへ（召喚フェイズに1度）","bern", graveTopSwapAvailable(p,"weak")&&!pl.graveSwapUsed[inst.uid], "summon");
 if(d.fx==="gaze"&&inSummon) add("効果：リバース・バトルを墓地トップへ（召喚フェイズに1度）","gaze", graveTopSwapAvailable(p,"reverse")&&!pl.graveSwapUsed[inst.uid], "summon");
-if(d.fx==="valter"&&inSummon) add("効果：マナ1で相手1体を破壊","valter", manaCount(p)>=1&&destroyableFoes(p).length>0, "summon");
+if(d.fx==="valter"&&inSummon) add("効果：マナ1で相手1体を破壊（召喚フェイズに1度）","valter", manaCount(p)>=1&&destroyableFoes(p).length>0&&!pl.valterUsed, "summon");
 if(d.fx==="raven"&&inSummon) add("効果：自軍1体を破壊し相手1体を破壊","raven", fieldList(p).length>0&&destroyableFoes(p).length>0, "summon");
 if(d.fx==="d-samurai"&&inSummon) add("効果：自軍1体を破壊し相手1体を破壊","d-samurai", fieldList(p).length>0&&destroyableFoes(p).length>0, "summon");
 if(d.fx==="cocytus"&&inBattle) add("効果：マナ1で墓地効果を無効化","cocytus", manaCount(p)>=1&&!pl.cocytusUsed, "battle");
@@ -11199,7 +11199,7 @@ const turnBannerPromise=showTurnBanner(); /* バナーの表示開始（DOM反�
 if(G.turnsTaken===1 && bbgmPending){ bbgmKey=bbgmPending; bbgmPending=null; startBattleBgm(); }
 await turnBannerPromise; /* Turn nバナーを最後まで見せてから次の処理へ（awaitしないとフェイズ表示に即上書きされて消える） */
 if(G.over) return;
-pl.summoned=false; pl.attacked={}; pl.attackCount={}; pl.cantAttack={}; pl.tempAdd={}; pl.tempZero={}; pl.tempSet={}; pl.valkHit={}; pl.leoLock=false; pl.cocytusUsed=false; pl.battleFxUsed={}; pl.azulDebuff=0; pl.bonusSummons=0; pl.noAttackTurn=false; pl.godtreeUsed=false; pl.sourceUsed=false; pl.weaselUsed=false; pl.skullUsed=false; pl.arkUsed=false; pl.tempFoeWeak=0; pl.warlockUsed=false; pl.cyclopsUsed=false; pl.graveSwapUsed={};
+pl.summoned=false; pl.attacked={}; pl.attackCount={}; pl.cantAttack={}; pl.tempAdd={}; pl.tempZero={}; pl.tempSet={}; pl.valkHit={}; pl.leoLock=false; pl.cocytusUsed=false; pl.battleFxUsed={}; pl.azulDebuff=0; pl.bonusSummons=0; pl.noAttackTurn=false; pl.godtreeUsed=false; pl.sourceUsed=false; pl.weaselUsed=false; pl.valterUsed=false; pl.skullUsed=false; pl.arkUsed=false; pl.tempFoeWeak=0; pl.warlockUsed=false; pl.cyclopsUsed=false; pl.graveSwapUsed={};
 pl.field.forEach(m=>{ if(m) m.leoPower=null;});
 await arkTurnStart(p);
 if(G.over) return;
@@ -11365,7 +11365,7 @@ if(G.over){ render(); return; }
 /* ターン終了時の移動・墓地送り（リザードマン／荒神／ミノタウロス）でヴァルカンコング単体になった側があれば、ここで赤い波動を放つ */
 await checkKongAlone(0); await checkKongAlone(1);
 /* end of turn cleanup */
-[0,1].forEach(s=>{ const q=G.players[s]; q.tempAdd={}; q.tempZero={}; q.tempSet={}; q.azulDebuff=0; q.field.forEach(m=>{ if(m) m.leoPower=null;}); q.leoLock=false; q.bonusSummons=0; q.noAttackTurn=false; q.godtreeUsed=false; q.sourceUsed=false; q.weaselUsed=false; q.skullUsed=false; q.arkUsed=false; q.tempFoeWeak=0; q.warlockUsed=false; q.cyclopsUsed=false; q.graveSwapUsed={};});
+[0,1].forEach(s=>{ const q=G.players[s]; q.tempAdd={}; q.tempZero={}; q.tempSet={}; q.azulDebuff=0; q.field.forEach(m=>{ if(m) m.leoPower=null;}); q.leoLock=false; q.bonusSummons=0; q.noAttackTurn=false; q.godtreeUsed=false; q.sourceUsed=false; q.weaselUsed=false; q.valterUsed=false; q.skullUsed=false; q.arkUsed=false; q.tempFoeWeak=0; q.warlockUsed=false; q.cyclopsUsed=false; q.graveSwapUsed={};});
 G.nullGrave=false;
 render();
 if(!G.over && (hadBattlePhase || isFirstTurnSummonEnd)){
@@ -11585,7 +11585,7 @@ for(const m of [...fieldList(p)]){
 if(G.over) return;
 const dfx=DEF[m.def].fx;
 let dKind=null, dCost=0, dMin=3;
-if(dfx==="valter"&&manaCount(p)>=1){ dKind="valter"; dCost=1; dMin=3; }
+if(dfx==="valter"&&!pl.valterUsed&&manaCount(p)>=1){ dKind="valter"; dCost=1; dMin=3; }
 else if(dfx==="raven"&&fieldList(p).length>=2){ dKind="raven"; dMin=4; }
 else if(dfx==="d-samurai"&&fieldList(p).length>=2){ dKind="d-samurai"; dMin=4; }
 else if(dfx==="d-weasel"&&!pl.weaselUsed&&manaCount(p)>=1){ dKind="d-weasel"; dCost=1; dMin=4; }
