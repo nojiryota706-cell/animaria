@@ -2647,7 +2647,7 @@ let AC=null;
 /* Web Audioの共有コンテキスト。iOS等ではユーザー操作まではsuspendedになるため、
    生成と同時にresumeも試みる（呼び出し側はタップ等の操作起点であることが多い） */
 function ensureAC(){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)();
-if(AC.state==="suspended") AC.resume(); }catch(e){} return AC; }
+if(AC.state!=="running"){ const pr=AC.resume(); if(pr&&pr.catch) pr.catch(function(){}); } }catch(e){} return AC; } /* 再開は "suspended" の時だけでは不十分：iOS（ホーム画面アプリ／Safari）では割り込みやアプリ復帰の際にコンテキストが "interrupted" 状態のまま固まることがあり、その状態では従来チェックに引っかからず二度と resume されず、BGM・SEが無音のままになっていた。running 以外では常に再開を試みる */
 function beep(f,dur,type){ if(seMul()<=0) return; try{ ensureAC();
 const o=AC.createOscillator(), g=AC.createGain(); o.type=type||"sine"; o.frequency.value=f||520;
 g.gain.value=.06*seMul(); o.connect(g); g.connect(AC.destination); o.start(); g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime+(dur||.09)); o.stop(AC.currentTime+(dur||.09));}catch(e){}}
@@ -2817,7 +2817,7 @@ return true;
    タップでフェードアウト中のタイトルBGMが復活し、対戦中も流れ続けていた */
 function unlockAudioOnFirstTouch(){
 ensureAC(); preloadSeBuffers();
-if(AC&&AC.state==="suspended"){ const pr=AC.resume(); if(pr&&pr.then) pr.then(function(){ bgmEnsureScene(); }); }
+if(AC&&AC.state!=="running"){ const pr=AC.resume(); if(pr&&pr.then) pr.then(function(){ bgmEnsureScene(); }); } /* "suspended" だけでなく "interrupted"（iOSの割り込み状態）でも再開し、再開できたらシーンBGMを開始する */
 bgmEnsureScene();
 }
 ["pointerdown","touchstart","touchend","mousedown","click","keydown"].forEach(function(ev){
@@ -2827,7 +2827,7 @@ window.addEventListener(ev, unlockAudioOnFirstTouch, {passive:true, capture:true
    コンテキストの再開とシーンBGMの再開を試みる（次のタップを待たずに復帰させる） */
 document.addEventListener("visibilitychange", function(){
 if(document.hidden) return;
-try{ if(AC&&AC.state==="suspended") AC.resume(); }catch(e){}
+try{ if(AC&&AC.state!=="running"){ const pr=AC.resume(); if(pr&&pr.catch) pr.catch(function(){}); } }catch(e){} /* "interrupted" のまま固まった場合も再開を試みる */
 bgmEnsureScene();
 });
 preloadSeBuffers();
@@ -4106,6 +4106,7 @@ bgmScene="title"; /* BGMシーン：タイトル画面（鳴るべきBGMはタ�
 bgmWanted=true;
 if(bgmMul()<=0) return; /* BGMボリューム0%の時は鳴らさない */
 if(!titleBgmScreenActive()) return;
+ensureAC(); /* コンテキストが "suspended"／"interrupted" のまま固まっていたら再開を試みる（下の「再生中なら音量を戻すだけ」の早戻り経路でも、止まったままのソースが鳴り出せるように） */
 if(bbgmSrc||(bbgmEl&&!bbgmEl.paused)) fadeOutBattleBgm(); /* 対戦BGMが残って鳴っていたら止める（タイトル画面で直前の対戦曲が流れる不具合への保険） */
 if(bgmStopTimer){ clearTimeout(bgmStopTimer); bgmStopTimer=null; }
 if(bgmSrc){ /* Web Audioで再生中（またはフェードアウト中）なら音量を戻すだけ */
@@ -4276,6 +4277,7 @@ bgmScene="battle"; /* BGMシーン：対戦中（鳴るべきBGMは対戦BGM） 
 bbgmWanted=true;
 if(bgmMul()<=0) return; /* BGMボリューム0%の時は鳴らさない */
 if(!battleBgmScreenActive()) return;
+ensureAC(); /* タイトルBGM側と同じく、固まったコンテキストの再開を試みる */
 if(bgmSrc||(bgmEl&&!bgmEl.paused)) fadeOutTitleBgm(); /* タイトルBGMが残って鳴っていたら止める（対戦中にタイトルBGMが流れる不具合への保険） */
 if(bbgmStopTimer){ clearTimeout(bbgmStopTimer); bbgmStopTimer=null; }
 if(bbgmSrc){ /* Web Audioで再生中（またはフェードアウト中）なら音量を戻すだけ */
