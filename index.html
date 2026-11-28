@@ -4054,7 +4054,7 @@ const pr=a.play(); if(pr&&pr.catch) pr.catch(()=>{});
 }catch(e){}
 }
 /* ============ タイトル画面BGM（添付音源ファイル） ============
-   assets/audio/se-d1ba82.mp3 をタイトル画面（デッキ選択画面）でループ再生する。
+   assets/audio/bgm-title.mp3 をタイトル画面（デッキ選択画面）でループ再生する。
    楽曲は最初から最後までフェードアウトなしで綺麗に繋がるループ仕様で
    作られているため、ループ範囲は曲全体（約24秒）とする。ただしMP3の
    エンコーダ遅延により、デコード結果の先頭（と末尾）には僅かな無音が
@@ -4077,7 +4077,7 @@ const pr=a.play(); if(pr&&pr.catch) pr.catch(()=>{});
    決定的に鳴らなかった。要素はバッファが用意できた時点で必ず破棄し、
    Web Audio での開始はコンテキストの状態を問わず行う（停止中に開始した
    ソースは再開と同時に鳴り始める。初回タップのSEが同じ方式で鳴っている） */
-const BGM_FILE="assets/audio/se-d1ba82.mp3";
+const BGM_FILE="assets/audio/bgm-title.mp3";
 const BGM_VOL=0.42;
 const BGM_FADE_MS=1400; /* 対戦開始時のフェードアウト時間 */
 let bgmBuffer=null, bgmLoopBuffer=null, bgmSrc=null, bgmGainNode=null, bgmEl=null;
@@ -4234,7 +4234,7 @@ loadBgmBuffer();
    B「Blizzard Kingdom」は assets/bgm-battle-b.mp3、
    C「Babylon Arts」は assets/bgm-battle-c.mp3、
    D「Mystic Grove」は assets/bgm-battle-d.mp3、
-   E「Nocturne Dread」は assets/audio/bgm-title.mp3 をループ再生する。
+   E「Nocturne Dread」は assets/audio/bgm-battle-e.mp3 をループ再生する。
    オリジナルデッキには専用のテーマ曲 assets/bgm-battle-original.mp3（約75.13秒）を
    用意し、キー"F"（自分のオリジナルデッキ）とキー"H"（オンライン対戦で相手が使う
    オリジナルデッキ）の両方がこの曲を指す。他の戦闘BGMと同じく、曲の最初から
@@ -4266,7 +4266,7 @@ loadBgmBuffer();
    通常の戦闘BGMの基準音量に係数1.2（BBGM_LATE_MUL）を掛けた上に
    BGMボリューム設定の倍率が掛かる（bgmBattleVolで曲キー"LATE"の時だけ適用）。
    決着時のフェードアウトも通常の戦闘BGMと同じ扱いとする */
-const BBGM_FILES={A:"assets/audio/bgm-battle-a.mp3", B:"assets/audio/bgm-battle-b.mp3", C:"assets/audio/bgm-battle-c.mp3", D:"assets/audio/bgm-battle-d.mp3", E:"assets/audio/bgm-title.mp3", F:"assets/audio/bgm-battle-f.mp3", H:"assets/audio/bgm-battle-f.mp3", LATE:"assets/audio/bgm-battle-late.mp3"}; /* デッキ別の対戦BGMファイル＋終盤BGM（キー"LATE"）。キー"F"は自分のオリジナルデッキ、キー"H"はオンライン対戦で相手が使うオリジナルデッキで、どちらもオリジナルデッキ専用のテーマ曲（assets/bgm-battle-original.mp3、約75.13秒）を指す */
+const BBGM_FILES={A:"assets/audio/bgm-battle-a.mp3", B:"assets/audio/bgm-battle-b.mp3", C:"assets/audio/bgm-battle-c.mp3", D:"assets/audio/bgm-battle-d.mp3", E:"assets/audio/bgm-battle-e.mp3", F:"assets/audio/bgm-battle-f.mp3", H:"assets/audio/bgm-battle-f.mp3", LATE:"assets/audio/bgm-battle-late.mp3"}; /* デッキ別の対戦BGMファイル＋終盤BGM（キー"LATE"）。キー"F"は自分のオリジナルデッキ、キー"H"はオンライン対戦で相手が使うオリジナルデッキで、どちらもオリジナルデッキ専用のテーマ曲（assets/bgm-battle-original.mp3、約75.13秒）を指す */
 const BBGM_VOL=0.42; /* タイトルBGMと同じ音量 */
 const BBGM_LATE_MUL=1.2; /* 終盤BGMの相対音量：120%。通常の戦闘BGMの基準音量（BBGM_VOL）にこの係数を掛け、その上にBGMボリューム設定の倍率が掛かる（結果画面BGMの相対50%と同じ仕組み）。通常の戦闘BGM・タイトルBGMの音量は変えない */
 const BBGM_ORIGINAL_MUL=0.7; /* オリジナルデッキのテーマ曲（キー"F"／"H"、assets/bgm-battle-original.mp3）の相対音量：70%。終盤BGMの相対120%と同じ仕組みで、この曲にだけ適用する。通常の戦闘BGMの基準音量（BBGM_VOL）にこの係数を掛け、その上にBGMボリューム設定の倍率が掛かる。他の戦闘BGM・タイトルBGM・結果画面BGM・終盤BGMの音量は変えない */
