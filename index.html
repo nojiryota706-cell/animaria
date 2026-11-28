@@ -1923,8 +1923,8 @@ body.in-battle{overflow:hidden; height:100dvh; min-height:100dvh; overscroll-beh
    文字だけが大きくなり、CEMETERY の両端が枠からはみ出して見切れていた）。
    clamp で下限・上限を付け、狭い画面でも広い画面でも見切れない範囲に収める。
    アプリ表示では縮尺が変わり従来サイズでも CEMETERY が見切れたため、
-   3ゾーン一律で従来の約70%へ縮小した（2026-11-28） */
-#game .slot .zone-empty{font-size:7.7px; font-size:clamp(6.3px, 2.24cqw, 10.5px); letter-spacing:.03em; text-indent:.03em;}
+   3ゾーン一律で従来の約90%へ縮小した（70%では小さ過ぎたため調整、2026-11-28） */
+#game .slot .zone-empty{font-size:9.9px; font-size:clamp(8.1px, 2.88cqw, 13.5px); letter-spacing:.03em; text-indent:.03em;}
 #game .slot .top-badge{font-size:8px; padding:1px 0;}
 #game .slot .deck-count .dc-num{font-size:38px; font-size:4.6cqh;}
 #game .slot .deck-count .dc-label{font-size:7px; margin-top:1px;}
