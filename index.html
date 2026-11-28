@@ -171,9 +171,9 @@ background:rgba(255,255,255,.03); display:flex; align-items:center; justify-cont
    2行で枠内の中心（上下左右中央）に配置する。カードが置かれると描画側でこの表記自体が
    出なくなり、空に戻ると再び表示される */
 .slot .zone-empty{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
-text-align:center; pointer-events:none; z-index:2; font-family:"Cinzel",serif; font-weight:800; font-size:12px;
-color:#6376a5; letter-spacing:.08em; text-indent:.08em; line-height:1.4;}
-.slot .zone-empty .ze-line{display:block;}
+text-align:center; pointer-events:none; z-index:2; font-family:"Cinzel",serif; font-weight:800; font-size:10.5px;
+color:#6376a5; letter-spacing:.04em; text-indent:.04em; line-height:1.4; padding:0 3px;}
+.slot .zone-empty .ze-line{display:block; white-space:nowrap; max-width:100%;}
 .slot.filled{border-style:solid; border-color:#41588f;}
 .slot.selectable{border-color:var(--gold); box-shadow:0 0 0 2px rgba(217,180,91,.45); cursor:pointer;}
 .slot.targetable{border-color:var(--red); box-shadow:0 0 0 2px rgba(224,87,74,.5); cursor:pointer;}
@@ -1917,7 +1917,12 @@ body.in-battle{overflow:hidden; height:100dvh; min-height:100dvh; overscroll-beh
 #game .slot .rpbar{font-size:12.5px;}
 #game .slot .zlabel.zup{bottom:23px;}
 #game .slot .zlabel{font-size:9px; bottom:2px;}
-#game .slot .zone-empty{font-size:12px; font-size:1.9cqh;}
+/* 空きゾーン表記（FIELD／MANA／CEMETERY＋ZONE）は3ゾーン共通の大きさに統一する。
+   最も長い CEMETERY（8文字）が枠内に余白を残して収まるよう、フォントは
+   枠の横幅に連動する cqw 基準で決める（従来の cqh 基準では縦長画面で
+   文字だけが大きくなり、CEMETERY の両端が枠からはみ出して見切れていた）。
+   clamp で下限・上限を付け、狭い画面でも広い画面でも見切れない範囲に収める */
+#game .slot .zone-empty{font-size:11px; font-size:clamp(9px, 3.2cqw, 15px); letter-spacing:.03em; text-indent:.03em;}
 #game .slot .top-badge{font-size:8px; padding:1px 0;}
 #game .slot .deck-count .dc-num{font-size:38px; font-size:4.6cqh;}
 #game .slot .deck-count .dc-label{font-size:7px; margin-top:1px;}
