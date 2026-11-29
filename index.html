@@ -985,6 +985,31 @@ box-shadow:none; filter:drop-shadow(0 0 4px rgba(186,230,253,.95));}
 100%{opacity:0; transform:translate(calc(-50% + var(--sx,0px)), calc(-50% + var(--sy,0px))) scale(.25) rotate(140deg);}}
 .no-anim .freeze-svg,.no-anim .freeze-flake,.no-anim .freeze-frost,.no-anim .freeze-mist,.no-anim .freeze-icicle,.no-anim .freeze-halo{display:none;}
 @media (prefers-reduced-motion: reduce){.freeze-svg,.freeze-flake,.freeze-frost,.freeze-mist,.freeze-icicle,.freeze-halo{display:none;}}
+/* ---- コキュートス：墓地効果無効化中の墓地トップ表示と、解除時の解凍 ----
+   無効化中（発動したターンの終了時まで）は、互いの墓地トップのカードを
+   うっすら水色のモノクロで表示する。イラスト（img.art）だけに水色モノクロの
+   filter をかけ、名称・枚数・墓地効果バッジ等の文字情報は通常の色のままにする
+   （カードの明暗ルールと統一）。その上に薄い氷色の膜を重ねて凍った質感を出す。
+   filter には既存の transition（.25s）が効くため、無効化の適用／解除で色は滑らかに切り替わる */
+.slot.grave-nullified img.art{filter:grayscale(.85) sepia(.35) hue-rotate(165deg) saturate(1.5) brightness(1.08) contrast(.92);}
+.slot .grave-null-wash{position:absolute; inset:0; z-index:1; pointer-events:none;
+background:linear-gradient(180deg, rgba(186,230,253,.20) 0%, rgba(147,197,253,.12) 55%, rgba(125,190,245,.20) 100%);
+box-shadow:inset 0 0 0 1.5px rgba(224,246,255,.5), inset 0 0 14px rgba(147,197,253,.32);}
+/* 解除時：鏡面の光がカードの上から下へツヤっと流れて元の色に戻る（playGraveThawFx）。
+   光の帯は既存の shine-band と同じ作りの縦グラデーションで、1回だけ流れる。
+   演出オフ／モーション軽減時はJS側で簡略版（.fx-cover.thaw-simple）に切り替える */
+.thaw-shine{position:absolute; inset:0; border-radius:8px; overflow:hidden; pointer-events:none;}
+.thaw-shine .thaw-band{position:absolute; left:-12%; right:-12%; top:0; height:52%;
+background:linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(224,246,255,.34) 30%, rgba(255,255,255,.95) 50%, rgba(224,246,255,.34) 70%, rgba(255,255,255,0) 100%);
+transform:translateY(-125%); animation:thawSweep var(--thawd,.62s) ease-in-out forwards; will-change:transform;}
+.thaw-shine .thaw-glow{position:absolute; inset:0;
+background:radial-gradient(ellipse at 50% 38%, rgba(240,250,255,.55) 0%, rgba(186,230,253,.18) 55%, rgba(186,230,253,0) 78%);
+opacity:0; animation:thawGlow var(--thawd,.62s) ease-out forwards;}
+@keyframes thawSweep{0%{transform:translateY(-125%);}100%{transform:translateY(215%);}}
+@keyframes thawGlow{0%{opacity:0;}22%{opacity:.9;}100%{opacity:0;}}
+.fx-cover.thaw-simple{background:rgba(224,246,255,.45); box-shadow:inset 0 0 0 2px rgba(255,255,255,.92), inset 0 0 18px rgba(186,230,253,.6);}
+.no-anim .thaw-shine{display:none;}
+@media (prefers-reduced-motion: reduce){.thaw-shine{display:none;}}
 /* アポカリプス・ディマイズ：召喚（エヴォルヴからの進化召喚）された時、従来の紫色の煙に
    代えて、ディマイズを中心に闇の炎が広がる。芯は黒、外へ向かって濃い紫へ変わる炎の
    塊が四方へ膨らみながら広がり、闇の炎の輪もフィールド全体へ押し広がる。ディマイズ
@@ -3320,6 +3345,8 @@ const pr=a.play(); if(pr&&pr.catch) pr.catch(()=>{});
    演出設定がオフでも音は鳴らす（破壊音・ダメージ音と同じ扱い）。
    音源は発動が約1.06秒／終了が約1.35秒の添付ファイルで、どちらも原音量（1.0）で再生する */
 let reverseSeOn=false;
+/* コキュートスの墓地効果無効化について、前回描画時の状態（解除の遷移検出用。リバースSE検出と同じ方式） */
+let prevNullGrave=false;
 function playReverseSe(){
 if(seMul()<=0) return;
 if(playSeBuffer("reverse",true)) return;
@@ -4892,12 +4919,16 @@ if(gStyle.length) attrs+=' style="'+gStyle.join("; ")+'"';
 const gc = (graveCoverFx && graveCoverFx.side===p)? graveCoverFx: null;
 const coverCls = gc? " grave-covering":"";
 const coverHtml = gc? '<span class="grave-cover'+(gc.simple? " simple":"")+'" style="--gcd:'+(SET.anim==="fast"? 940: 1420)+'ms; animation-delay:-'+Math.min(1300, Date.now()-gc.t0)+'ms" aria-hidden="true"></span>':"";
+/* コキュートスの墓地効果無効化中は、墓地トップのカードをうっすら水色のモノクロで表示する
+   （凍結演出の後、ターン終了時まで継続。解除時は render 側の遷移検出で鏡面の光が流れる） */
+const nullCls = G.nullGrave? " grave-nullified":"";
+const nullHtml = G.nullGrave? '<span class="grave-null-wash" aria-hidden="true"></span>':"";
 return slotHTML('<img class="art" src="assets/'+t.def+'.jpg" alt="'+esc(DEF[t.def].name)+'">'
-+'<div class="shade"></div><span class="cnt">'+pl.grave.length+'</span>'
++'<div class="shade"></div>'+nullHtml+'<span class="cnt">'+pl.grave.length+'</span>'
 +coverHtml
 +'<span class="nm top gnm">'+esc(DEF[t.def].name)+'</span>'
 +'<span class="top-badge">'+LB+graveNameSpan(g[0])+RB+(g[0]==="boost"?'<span class="mod-plus">＋'+g[1]+'</span>':g[0]==="weak"?'<span class="mod-minus">－'+g[1]+'</span>':"")+'</span>',
-"filled"+shieldCls+lifeCls+finalCls+manaGraveCls+coverCls, attrs);
+"filled"+shieldCls+lifeCls+finalCls+manaGraveCls+coverCls+nullCls, attrs);
 }
 function deckSlot(p){
 const pl=G.players[p];
@@ -4959,6 +4990,13 @@ if(!G.over && !G.players[0].deckDead && !G.players[1].deckDead){
 if(revStarted) playReverseSe(); else playReverseEndSe();
 }
 }
+/* コキュートスの墓地効果無効化の解除検出：無効化中→解除への切り替わり（ターン終了時の
+   後片付けで G.nullGrave が false に戻る瞬間）で、両墓地トップへ鏡面の光を上から下へ
+   流して元の色に戻す演出を出す。無効化の適用と解除はコキュートスの効果処理と
+   ターン終了処理でのみ起こり、演出ホールド中に切り替わることはないため、
+   単純な前回比較で誤検出しない。対戦終了が確定した盤面では出さない */
+if(prevNullGrave && !G.nullGrave && !G.over) playGraveThawFx();
+prevNullGrave = !!G.nullGrave;
 /* ターンプレイヤーの盤面全体に黄色い明滅フレームを付ける（先行・後行決定中と対戦終了時は付けない） */
 const turnFrameOn = !G.over && G.phase!=="setup";
 $("#meBoard").classList.toggle("turn-active", turnFrameOn && G.turn===0);
@@ -6824,6 +6862,48 @@ layers.push(fx.layer);
 if(!layers.length) return;
 await sleepRaw(dur+50);
 layers.forEach(l=>l.remove());
+}
+/* ---- 絶対零度の氷竜コキュートス：無効化の解除（解凍） ----
+   ターン終了時に墓地効果無効化が解けた時、render 側の状態遷移検出
+   （prevNullGrave → G.nullGrave）から呼ばれる。お互いの墓地トップへ
+   鏡面の光が上から下へツヤっと流れ、カードが元の色へ戻る様子を表示する
+   （色自体は graveSlot の grave-nullified が外れ、filter の transition で戻る）。
+   墓地が空の側はトップが無いため何も出さない。呼び出しは待機しない
+   （ターン終了バナーや次のターンの開始を妨げない）。演出オフでは何も出さない。
+   モーション軽減時は両墓地へ静止した淡い光の色被せを短く出す簡略版にする */
+function playGraveThawFx(){
+if(SET.anim==="off"||!G) return;
+const sides=[0,1].filter(s=>!!topGrave(s));
+if(!sides.length) return;
+if(fxReducedMotion()){
+const layersS=[];
+for(const s of sides){
+const fxS=makeGraveFxLayer(s); if(!fxS) continue;
+const coverS=document.createElement("div");
+coverS.className="fx-cover fx-simple thaw-simple";
+fxS.layer.appendChild(coverS);
+layersS.push(fxS.layer);
+}
+if(layersS.length) setTimeout(()=>{ layersS.forEach(l=>l.remove()); }, 300);
+return;
+}
+const fast=SET.anim==="fast";
+const dur= fast? 420: 620;
+for(const s of sides){
+const fx=makeGraveFxLayer(s); if(!fx) continue;
+fx.layer.style.setProperty("--thawd", dur+"ms");
+const shine=document.createElement("div");
+shine.className="thaw-shine";
+const glow=document.createElement("div");
+glow.className="thaw-glow";
+shine.appendChild(glow);
+const band=document.createElement("div");
+band.className="thaw-band";
+shine.appendChild(band);
+fx.layer.appendChild(shine);
+const layerEl=fx.layer;
+setTimeout(()=>{ layerEl.remove(); }, dur+90);
+}
 }
 /* ---- アポカリプス・ディマイズ：闇の炎 ----
    ディマイズが召喚された時（エヴォルヴの効果による進化召喚でのみ起こる）に、
@@ -12033,7 +12113,7 @@ else if(!cpuKey||cpuKey==="random"||!DECKS[cpuKey]){ const cpuDeckOptions=["A","
 G={ players:[newPlayer(SET.deck), newPlayer(cpuKey)],
 turn:0, phase:"setup", round:1, turnsTaken:0, over:false, winner:null, log:[], nullGrave:false,
 firstTurnSkip:true, diff:SET.diff, statusMsg:"", statusSub:"", tutor:!!isTutorial};
-armedAtk=null; sel=null; detailState=null; hideResult(); hideNotice(); clearDefeatFx(); lifeFlashSide=null; finalFlashSide=null; shieldFlashSide=null; shieldFlashToken++; finalFlashToken++; for(const fk in flashFx) clearTimeout(flashFx[fk].timer); flashFx={}; document.querySelectorAll(".final-burst-layer").forEach(e=>e.remove()); document.querySelectorAll(".spider-thread-layer,.spider-web-layer,.godtree-root-layer,.godtree-roots-layer").forEach(e=>e.remove()); manaFlash=null; manaGraveFlash=null; doomedGlow={}; diamondT0={}; diamondShown={}; resurrectGlow=null; alvinSword=null; reverseSeOn=false; graveCoverFx=null; millGlowUids={}; godtreeMatState=null; document.querySelectorAll(".direct-hit-fx").forEach(e=>e.remove()); document.querySelectorAll(".gandum-ball-fly").forEach(e=>e.remove()); document.querySelectorAll(".board.direct-hit").forEach(e=>e.classList.remove("direct-hit")); document.querySelectorAll("#game.screen-shake").forEach(e=>e.classList.remove("screen-shake","fast")); document.querySelectorAll(".leo-absorb-layer,.leo-absorb-orb,.leo-absorb-glow").forEach(e=>e.remove()); kongAloneState={0:false,1:false}; document.querySelectorAll(".kong-wave-layer,.ark-bolt-layer,.demise-flame-layer,.demise-wave-layer").forEach(e=>e.remove());
+armedAtk=null; sel=null; detailState=null; hideResult(); hideNotice(); clearDefeatFx(); lifeFlashSide=null; finalFlashSide=null; shieldFlashSide=null; shieldFlashToken++; finalFlashToken++; for(const fk in flashFx) clearTimeout(flashFx[fk].timer); flashFx={}; document.querySelectorAll(".final-burst-layer").forEach(e=>e.remove()); document.querySelectorAll(".spider-thread-layer,.spider-web-layer,.godtree-root-layer,.godtree-roots-layer").forEach(e=>e.remove()); manaFlash=null; manaGraveFlash=null; doomedGlow={}; diamondT0={}; diamondShown={}; resurrectGlow=null; alvinSword=null; reverseSeOn=false; prevNullGrave=false; graveCoverFx=null; millGlowUids={}; godtreeMatState=null; document.querySelectorAll(".direct-hit-fx").forEach(e=>e.remove()); document.querySelectorAll(".gandum-ball-fly").forEach(e=>e.remove()); document.querySelectorAll(".board.direct-hit").forEach(e=>e.classList.remove("direct-hit")); document.querySelectorAll("#game.screen-shake").forEach(e=>e.classList.remove("screen-shake","fast")); document.querySelectorAll(".leo-absorb-layer,.leo-absorb-orb,.leo-absorb-glow").forEach(e=>e.remove()); kongAloneState={0:false,1:false}; document.querySelectorAll(".kong-wave-layer,.ark-bolt-layer,.demise-flame-layer,.demise-wave-layer").forEach(e=>e.remove());
 const dm=$("#detailModal"); if(dm) dm.classList.remove("on");
 hideArtZoomNow();
 hidePromptModal();
@@ -13200,7 +13280,7 @@ async function netStartGame(myKey, oppKey){
   flashFx={};
   document.querySelectorAll(".final-burst-layer").forEach(function(e){ e.remove(); });
   document.querySelectorAll(".spider-thread-layer,.spider-web-layer,.godtree-root-layer,.godtree-roots-layer").forEach(function(e){ e.remove(); });
-  manaFlash=null; manaGraveFlash=null; doomedGlow={}; diamondT0={}; diamondShown={}; resurrectGlow=null; alvinSword=null; reverseSeOn=false; graveCoverFx=null; millGlowUids={}; godtreeMatState=null;
+  manaFlash=null; manaGraveFlash=null; doomedGlow={}; diamondT0={}; diamondShown={}; resurrectGlow=null; alvinSword=null; reverseSeOn=false; prevNullGrave=false; graveCoverFx=null; millGlowUids={}; godtreeMatState=null;
   document.querySelectorAll(".direct-hit-fx").forEach(function(e){ e.remove(); });
   document.querySelectorAll(".gandum-ball-fly").forEach(function(e){ e.remove(); });
   document.querySelectorAll(".board.direct-hit").forEach(function(e){ e.classList.remove("direct-hit"); });
