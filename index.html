@@ -124,6 +124,10 @@ animation:gameSubShine 6s ease-in-out infinite;}
 .edit-sort-row select{flex:1; min-width:0;}
 #editList h3{font-size:14px; color:var(--gold2); margin:14px 0 0; letter-spacing:.06em;}
 #editList h3:first-child{margin-top:2px;}
+/* ストラクチャーデッキ見出し横の表示チェックボックス（名前ごとタップで切り替えできるよう label で包む） */
+#editList h3 .edit-deck-chk{display:inline-flex; align-items:center; gap:7px; cursor:pointer;}
+#editList h3 .edit-deck-chk input{width:18px; height:18px; margin:0; flex:none; accent-color:#c9a544; cursor:pointer;}
+#editList h3.off{opacity:.5;}
 .edit-empty{color:var(--sub); font-size:13px; padding:10px 2px;}
 /* 編集画面のカード項目：デッキ詳細の一覧と同じ流儀（イラスト上寄せ＋名前／R・P／墓地効果）で、
    下部に投入枚数の増減コントロールを置く。採用中のカードは金枠で示す */
@@ -12662,6 +12666,7 @@ const CUSTOM_DECK_KEY="animaria-original-deck-v1";
 let customCounts={}; /* cardId -> 投入枚数（0〜3） */
 let deckViewFromEdit=false; /* デッキ詳細（オリジナル）を編集画面から開いた時、戻り先を編集画面にする */
 let editSortMode="structure"; /* 編集画面の並び替え／絞り込みの選択（編集画面を開いている間だけ保持し、開き直すと初期値に戻る） */
+let editDeckShow={A:true,B:true,C:true,D:true,E:true}; /* 編集画面で表示するストラクチャーデッキ（見出し横のチェックを外したデッキのカードは一覧に表示しない。表示だけの切り替えで、投入枚数・条件カウントには影響しない。開き直すと全て表示に戻る） */
 function lsGetCustom(){ try{ return localStorage.getItem(CUSTOM_DECK_KEY); }catch(e){ return null; } }
 function lsSetCustom(v){ try{ localStorage.setItem(CUSTOM_DECK_KEY, v); }catch(e){} }
 function loadCustomDeck(){
@@ -12758,20 +12763,25 @@ const ct=it.querySelector(".ec-cnt"); if(ct) ct.textContent=n; });
 function editAllCards(){
 const out=[]; ["A","B","C","D","E"].forEach(k=>DECKS[k].cards.forEach(c=>out.push(c))); return out;
 }
+/* カードID→所属ストラクチャーデッキの対応（見出しの表示チェックの判定用） */
+const EDIT_CARD_DECK={}; ["A","B","C","D","E"].forEach(k=>DECKS[k].cards.forEach(c=>{ EDIT_CARD_DECK[c.id]=k; }));
 const EDIT_SORT_LABEL={"rank-asc":"RANKが低い順","rank-desc":"RANKが高い順","power-asc":"POWERが低い順","power-desc":"POWERが高い順"};
 function renderEditor(){
 renderEditStatus();
 const sel=$("#editSortSel"); if(sel&&sel.value!==editSortMode) sel.value=editSortMode;
 const box=$("#editList"); if(!box) return;
 if(editSortMode==="structure"){
-/* ストラクチャーデッキ順：従来通りデッキA〜Eの見出し付きで並べる */
-box.innerHTML=["A","B","C","D","E"].map(k=>"<h3>デッキ"+k+"："+DECKS[k].name+'</h3><div class="grave-list edit-grid">'
-+DECKS[k].cards.map(c=>editItemHtml(c)).join("")+"</div>").join("");
+/* ストラクチャーデッキ順：デッキA〜Eの見出し付きで並べる。
+   見出し横のチェックを外したデッキはカードを表示しない（見出しとチェック自体は残し、再び付け直せる） */
+box.innerHTML=["A","B","C","D","E"].map(k=>{ const on=editDeckShow[k];
+return '<h3'+(on?"":' class="off"')+'><label class="edit-deck-chk"><input type="checkbox" data-deck-vis="'+k+'"'+(on?" checked":"")+">デッキ"+k+"："+DECKS[k].name+"</label></h3>"
++(on? '<div class="grave-list edit-grid">'+DECKS[k].cards.map(c=>editItemHtml(c)).join("")+"</div>" : ""); }).join("");
 }else if(editSortMode.indexOf("f-")===0){
 /* 墓地効果での絞り込み：表示だけの切り替えで、並びはストラクチャーデッキ順。
-   表示されていないカードの投入枚数・合計・条件カウントには影響しない */
+   表示されていないカードの投入枚数・合計・条件カウントには影響しない。
+   チェックを外したストラクチャーデッキのカードもここでは表示しない */
 const type=editSortMode.slice(2);
-const list=editAllCards().filter(c=>c.grave[0]===type);
+const list=editAllCards().filter(c=>c.grave[0]===type&&editDeckShow[EDIT_CARD_DECK[c.id]]);
 box.innerHTML="<h3>"+LB+GRAVE_NAME[type]+RB+"のみ表示（"+list.length+"種）</h3>"
 +(list.length? '<div class="grave-list edit-grid">'+list.map(c=>editItemHtml(c)).join("")+"</div>" : '<p class="edit-empty">該当するカードはありません。</p>');
 }else{
@@ -12779,7 +12789,7 @@ box.innerHTML="<h3>"+LB+GRAVE_NAME[type]+RB+"のみ表示（"+list.length+"種�
    ストラクチャーデッキ順を保つ（元の並び位置を第2キーにした安定ソート） */
 const key=editSortMode.indexOf("rank")===0? "rank" : "power";
 const dir=editSortMode.slice(-4)==="desc"? -1 : 1;
-const list=editAllCards().map((c,i)=>({c:c,i:i})).sort((a,b)=>(a.c[key]-b.c[key])*dir||a.i-b.i).map(o=>o.c);
+const list=editAllCards().filter(c=>editDeckShow[EDIT_CARD_DECK[c.id]]).map((c,i)=>({c:c,i:i})).sort((a,b)=>(a.c[key]-b.c[key])*dir||a.i-b.i).map(o=>o.c);
 box.innerHTML="<h3>"+EDIT_SORT_LABEL[editSortMode]+"（全"+list.length+"種）</h3>"
 +'<div class="grave-list edit-grid">'+list.map(c=>editItemHtml(c)).join("")+"</div>";
 }
@@ -12799,6 +12809,7 @@ function openDeckEditor(){
 playSe("decide");
 closeDetailSilent();
 editSortMode="structure"; /* 編集画面を開き直したら初期の「ストラクチャーデッキ順」に戻す */
+editDeckShow={A:true,B:true,C:true,D:true,E:true}; /* デッキの表示チェックも全て表示に戻す */
 renderEditor();
 $("#setup").style.display="none"; $("#deckedit").style.display="block"; window.scrollTo(0,0);
 }
@@ -12813,6 +12824,13 @@ $("#btnViewCustom").onclick=()=>{ deckViewFromEdit=true; $("#deckedit").style.di
    開いている間は窓の内側・外側を問わず、画面のどこをタップしてもすぐ閉じる */
 $("#btnEditHelp").onclick=()=>{ playSe("decide"); $("#editHelpModal").classList.add("on"); };
 $("#editHelpModal").addEventListener("click", ()=>{ $("#editHelpModal").classList.remove("on"); });
+/* ストラクチャーデッキ見出しの表示チェック：外すとそのデッキのカードを一覧から隠し、付け直すと再表示する（表示だけの切り替え） */
+$("#editList").addEventListener("change", e=>{
+const t=e.target.closest("[data-deck-vis]"); if(!t) return;
+editDeckShow[t.dataset.deckVis]=t.checked;
+playSe("select");
+renderEditor();
+});
 $("#editList").addEventListener("click", e=>{
 const inc=e.target.closest("[data-inc]"), dec=e.target.closest("[data-dec]");
 if(inc){ adjustCustom(inc.dataset.inc, 1); return; }
