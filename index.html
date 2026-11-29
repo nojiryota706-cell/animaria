@@ -124,7 +124,7 @@ animation:gameSubShine 6s ease-in-out infinite;}
 .edit-sort-row select{flex:1; min-width:0;}
 #editList h3{font-size:14px; color:var(--gold2); margin:14px 0 0; letter-spacing:.06em;}
 #editList h3:first-child{margin-top:2px;}
-/* ストラクチャーデッキ見出し横の表示チェックボックス（名前ごとタップで切り替えできるよう label で包む） */
+/* グループ見出し横の表示チェックボックス（名前ごとタップで切り替えできるよう label で包む） */
 #editList h3 .edit-deck-chk{display:inline-flex; align-items:center; gap:7px; cursor:pointer;}
 #editList h3 .edit-deck-chk input{width:18px; height:18px; margin:0; flex:none; accent-color:#c9a544; cursor:pointer;}
 #editList h3.off{opacity:.5;}
@@ -2290,8 +2290,7 @@ background:linear-gradient(180deg, rgba(8,13,26,.50), rgba(8,13,26,.60));}
 <div class="edit-status" id="editStatus"></div>
 <div class="edit-sort-row"><span class="es-label">並び替え</span>
 <select id="editSortSel" aria-label="カードの並び替えと絞り込み">
-<option value="structure" selected>ストラクチャーデッキ順</option>
-<option value="rank-asc">RANKが低い順</option>
+<option value="rank-asc" selected>RANKが低い順</option>
 <option value="rank-desc">RANKが高い順</option>
 <option value="power-asc">POWERが低い順</option>
 <option value="power-desc">POWERが高い順</option>
@@ -12665,8 +12664,8 @@ if(G&&$("#game").dataset.open==="1"){ $("#game").style.display="flex";} else { $
 const CUSTOM_DECK_KEY="animaria-original-deck-v1";
 let customCounts={}; /* cardId -> 投入枚数（0〜3） */
 let deckViewFromEdit=false; /* デッキ詳細（オリジナル）を編集画面から開いた時、戻り先を編集画面にする */
-let editSortMode="structure"; /* 編集画面の並び替え／絞り込みの選択（編集画面を開いている間だけ保持し、開き直すと初期値に戻る） */
-let editDeckShow={A:true,B:true,C:true,D:true,E:true}; /* 編集画面で表示するストラクチャーデッキ（見出し横のチェックを外したデッキのカードは一覧に表示しない。表示だけの切り替えで、投入枚数・条件カウントには影響しない。開き直すと全て表示に戻る） */
+let editSortMode="rank-asc"; /* 編集画面の並び替え／絞り込みの選択（編集画面を開いている間だけ保持し、開き直すと初期値「RANKが低い順」に戻る） */
+let editDeckShow={}; /* 編集画面で表示するグループ（見出し横のチェックを外したグループのカードは一覧に表示しない。表示だけの切り替えで、投入枚数・条件カウントには影響しない。開き直すと全て表示に戻る）。キーは EDIT_GROUPS のキーで、その定義直後に全グループ表示で初期化する */
 function lsGetCustom(){ try{ return localStorage.getItem(CUSTOM_DECK_KEY); }catch(e){ return null; } }
 function lsSetCustom(v){ try{ localStorage.setItem(CUSTOM_DECK_KEY, v); }catch(e){} }
 function loadCustomDeck(){
@@ -12759,39 +12758,50 @@ it.classList.toggle("has", n>0);
 const bd=it.querySelector(".cnt-badge"); if(bd) bd.textContent="×"+n;
 const ct=it.querySelector(".ec-cnt"); if(ct) ct.textContent=n; });
 }
-/* 全カードをストラクチャーデッキ順（デッキA→Eの順、その中は各デッキのカード順）に並べた配列 */
+/* 編集画面のカードグループ一覧。並び替え（RANK／POWER順）と見出し横の表示チェックは
+   このグループ単位で効く。今後カード置き場が増えたら、ここへ
+   {key:"S1", title:"ストレージ1", cards:[カード定義の配列]} の形で1要素足すだけで、
+   見出し・表示チェック・グループ内ソートがそのまま適用される */
+const EDIT_GROUPS=["A","B","C","D","E"].map(k=>({key:k, title:"デッキ"+k+"："+DECKS[k].name, cards:DECKS[k].cards}));
+/* 全カードをグループ順（グループの並び順、その中は各グループのカード順）に並べた配列 */
 function editAllCards(){
-const out=[]; ["A","B","C","D","E"].forEach(k=>DECKS[k].cards.forEach(c=>out.push(c))); return out;
+const out=[]; EDIT_GROUPS.forEach(g=>g.cards.forEach(c=>out.push(c))); return out;
 }
-/* カードID→所属ストラクチャーデッキの対応（見出しの表示チェックの判定用） */
-const EDIT_CARD_DECK={}; ["A","B","C","D","E"].forEach(k=>DECKS[k].cards.forEach(c=>{ EDIT_CARD_DECK[c.id]=k; }));
-const EDIT_SORT_LABEL={"rank-asc":"RANKが低い順","rank-desc":"RANKが高い順","power-asc":"POWERが低い順","power-desc":"POWERが高い順"};
+/* カードID→所属グループのキー（見出しの表示チェックの判定用） */
+const EDIT_CARD_DECK={}; EDIT_GROUPS.forEach(g=>g.cards.forEach(c=>{ EDIT_CARD_DECK[c.id]=g.key; }));
+/* 表示チェックを全グループ表示に戻す */
+function resetEditDeckShow(){ editDeckShow={}; EDIT_GROUPS.forEach(g=>{ editDeckShow[g.key]=true; }); }
+resetEditDeckShow();
+/* グループ見出し（表示チェック付き）のHTML。チェックを外したグループはカードを表示しない
+   （見出しとチェック自体は残し、再び付け直せる） */
+function editGroupHeadHtml(g){
+const on=editDeckShow[g.key];
+return '<h3'+(on?"":' class="off"')+'><label class="edit-deck-chk"><input type="checkbox" data-deck-vis="'+g.key+'"'+(on?" checked":"")+">"+esc(g.title)+"</label></h3>";
+}
 function renderEditor(){
 renderEditStatus();
 const sel=$("#editSortSel"); if(sel&&sel.value!==editSortMode) sel.value=editSortMode;
 const box=$("#editList"); if(!box) return;
-if(editSortMode==="structure"){
-/* ストラクチャーデッキ順：デッキA〜Eの見出し付きで並べる。
-   見出し横のチェックを外したデッキはカードを表示しない（見出しとチェック自体は残し、再び付け直せる） */
-box.innerHTML=["A","B","C","D","E"].map(k=>{ const on=editDeckShow[k];
-return '<h3'+(on?"":' class="off"')+'><label class="edit-deck-chk"><input type="checkbox" data-deck-vis="'+k+'"'+(on?" checked":"")+">デッキ"+k+"："+DECKS[k].name+"</label></h3>"
-+(on? '<div class="grave-list edit-grid">'+DECKS[k].cards.map(c=>editItemHtml(c)).join("")+"</div>" : ""); }).join("");
-}else if(editSortMode.indexOf("f-")===0){
-/* 墓地効果での絞り込み：表示だけの切り替えで、並びはストラクチャーデッキ順。
+if(editSortMode.indexOf("f-")===0){
+/* 墓地効果での絞り込み：表示だけの切り替えで、並びはグループ順。
    表示されていないカードの投入枚数・合計・条件カウントには影響しない。
-   チェックを外したストラクチャーデッキのカードもここでは表示しない */
+   チェックを外したグループのカードもここでは表示しない */
 const type=editSortMode.slice(2);
 const list=editAllCards().filter(c=>c.grave[0]===type&&editDeckShow[EDIT_CARD_DECK[c.id]]);
 box.innerHTML="<h3>"+LB+GRAVE_NAME[type]+RB+"のみ表示（"+list.length+"種）</h3>"
 +(list.length? '<div class="grave-list edit-grid">'+list.map(c=>editItemHtml(c)).join("")+"</div>" : '<p class="edit-empty">該当するカードはありません。</p>');
 }else{
-/* RANK／POWER順：全カードを横断して並べ替える。同値のカード同士は
-   ストラクチャーデッキ順を保つ（元の並び位置を第2キーにした安定ソート） */
+/* RANK／POWER順：グループごとに見出し（表示チェック付き）を付け、各グループの中でだけ並べ替える。
+   他グループのカードと混ざることはない。同値のカード同士はグループ内の元の並びを保つ
+   （元の並び位置を第2キーにした安定ソート）。
+   見出し横のチェックを外したグループはカードを表示しない */
 const key=editSortMode.indexOf("rank")===0? "rank" : "power";
 const dir=editSortMode.slice(-4)==="desc"? -1 : 1;
-const list=editAllCards().filter(c=>editDeckShow[EDIT_CARD_DECK[c.id]]).map((c,i)=>({c:c,i:i})).sort((a,b)=>(a.c[key]-b.c[key])*dir||a.i-b.i).map(o=>o.c);
-box.innerHTML="<h3>"+EDIT_SORT_LABEL[editSortMode]+"（全"+list.length+"種）</h3>"
-+'<div class="grave-list edit-grid">'+list.map(c=>editItemHtml(c)).join("")+"</div>";
+box.innerHTML=EDIT_GROUPS.map(g=>{
+if(!editDeckShow[g.key]) return editGroupHeadHtml(g);
+const sorted=g.cards.map((c,i)=>({c:c,i:i})).sort((a,b)=>(a.c[key]-b.c[key])*dir||a.i-b.i).map(o=>o.c);
+return editGroupHeadHtml(g)+'<div class="grave-list edit-grid">'+sorted.map(c=>editItemHtml(c)).join("")+"</div>";
+}).join("");
 }
 refreshEditCtrls();
 }
@@ -12808,8 +12818,8 @@ refreshEditCtrls();
 function openDeckEditor(){
 playSe("decide");
 closeDetailSilent();
-editSortMode="structure"; /* 編集画面を開き直したら初期の「ストラクチャーデッキ順」に戻す */
-editDeckShow={A:true,B:true,C:true,D:true,E:true}; /* デッキの表示チェックも全て表示に戻す */
+editSortMode="rank-asc"; /* 編集画面を開き直したら初期の「RANKが低い順」に戻す */
+resetEditDeckShow(); /* グループの表示チェックも全て表示に戻す */
 renderEditor();
 $("#setup").style.display="none"; $("#deckedit").style.display="block"; window.scrollTo(0,0);
 }
@@ -12824,7 +12834,7 @@ $("#btnViewCustom").onclick=()=>{ deckViewFromEdit=true; $("#deckedit").style.di
    開いている間は窓の内側・外側を問わず、画面のどこをタップしてもすぐ閉じる */
 $("#btnEditHelp").onclick=()=>{ playSe("decide"); $("#editHelpModal").classList.add("on"); };
 $("#editHelpModal").addEventListener("click", ()=>{ $("#editHelpModal").classList.remove("on"); });
-/* ストラクチャーデッキ見出しの表示チェック：外すとそのデッキのカードを一覧から隠し、付け直すと再表示する（表示だけの切り替え） */
+/* グループ見出しの表示チェック：外すとそのグループのカードを一覧から隠し、付け直すと再表示する（表示だけの切り替え） */
 $("#editList").addEventListener("change", e=>{
 const t=e.target.closest("[data-deck-vis]"); if(!t) return;
 editDeckShow[t.dataset.deckVis]=t.checked;
