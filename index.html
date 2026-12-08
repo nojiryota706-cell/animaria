@@ -940,12 +940,12 @@ box-shadow:0 0 26px 10px rgba(255,250,225,.5); animation:animariaWaveGlow var(--
 .kong-wave-layer{position:fixed; inset:0; z-index:73; pointer-events:none; overflow:visible;}
 .kong-wave-ring{position:fixed; border-radius:50%; pointer-events:none; opacity:0;
 border:4px solid rgba(255,84,54,.92); box-shadow:0 0 26px 8px rgba(255,60,35,.5), inset 0 0 26px rgba(255,60,35,.4);
-transform:translate(-50%,-50%) scale(.05); animation:kongWave var(--kwd,.58s) cubic-bezier(.2,.6,.3,1) forwards; will-change:transform,opacity;}
+transform:translate(-50%,-50%) scale(var(--ks0,.05)); animation:kongWave var(--kwd,.58s) cubic-bezier(.2,.6,.3,1) forwards; will-change:transform,opacity;}
 .kong-wave-ring.r2{border-color:rgba(255,150,110,.8); box-shadow:0 0 20px 6px rgba(255,90,50,.42), inset 0 0 20px rgba(255,90,50,.32);}
 .kong-wave-ring.r3{border-color:rgba(255,196,160,.65); box-shadow:0 0 14px 4px rgba(255,110,70,.35), inset 0 0 14px rgba(255,110,70,.25);}
-@keyframes kongWave{0%{opacity:0; transform:translate(-50%,-50%) scale(.05);}
+@keyframes kongWave{0%{opacity:0; transform:translate(-50%,-50%) scale(var(--ks0,.05));}
 14%{opacity:1;}
-100%{opacity:0; transform:translate(-50%,-50%) scale(1);}}
+100%{opacity:0; transform:translate(-50%,-50%) scale(var(--ks1,1));}}
 .kong-wave-glow{position:fixed; z-index:72; pointer-events:none; border-radius:10px; opacity:0;
 background:radial-gradient(ellipse at 50% 50%, rgba(255,130,85,.55) 0%, rgba(255,60,35,.32) 55%, rgba(255,60,35,0) 82%);
 box-shadow:inset 0 0 0 2px rgba(255,120,80,.9), 0 0 26px 8px rgba(255,70,40,.6);
@@ -7856,6 +7856,9 @@ fxL.layer.remove();
 async function playKongWaveFx(p, idx, alone){
 if(alone) playKongAloneSe(); /* ヴァルカンコング単体時・波動専用SE：赤い波動が表示されるタイミングで鳴らす */
 else playKongWaveSe(); /* ヴァルカンコング召喚時・波動専用SE：赤い波動が表示されるタイミングで鳴らす */
+/* 波動は見た目だけの演出：万一ここで例外が起きても、召喚・戦闘の処理自体へは
+   絶対に伝播させない（演出の失敗で対戦が止まったり画面遷移したりしないように） */
+try{
 if(SET.anim==="off") return;
 if(fxReducedMotion()){ await playFxSimple(p, idx, "red-simple"); return; }
 const rect=captureZone("field",p,idx); if(!rect) return;
@@ -7871,17 +7874,35 @@ const glow=document.createElement("div");
 glow.className="kong-wave-glow";
 glow.style.left=rect.left+"px"; glow.style.top=rect.top+"px"; glow.style.width=rect.width+"px"; glow.style.height=rect.height+"px";
 layer.appendChild(glow);
+/* 波動の輪は小さな要素（256px）を拡大して描く。画面の四隅まで届く実寸
+   （直径2R px）の要素をそのまま3枚作ると、スマホでは1枚あたり物理画素で
+   数千万画素級の巨大なレイヤーになり、端末側のメモリ不足でページごと
+   落とされてタイトル画面へ戻されてしまう（実際に起きた不具合の原因）。
+   最終倍率（2R／256）をCSS変数 --ks1、開始倍率（従来の .05 相当）を --ks0
+   としてアニメーションへ渡し、線の太さと影の長さは倍率で割って指定する
+   ことで、広がり方・線の太さ・影の見た目は従来と一致させる */
+const KW_BASE=256, kwS=(R*2)/KW_BASE, kwS0=0.05*kwS;
+const KW_SHADOWS=[
+"0 0 26px 8px rgba(255,60,35,.5), inset 0 0 26px rgba(255,60,35,.4)",
+"0 0 20px 6px rgba(255,90,50,.42), inset 0 0 20px rgba(255,90,50,.32)",
+"0 0 14px 4px rgba(255,110,70,.35), inset 0 0 14px rgba(255,110,70,.25)"];
+const kwShadow=i=> KW_SHADOWS[i].replace(/[\d.]+px/g, v=> (parseFloat(v)/kwS).toFixed(2)+"px");
 for(let i=0;i<3;i++){
 const ring=document.createElement("div");
 ring.className="kong-wave-ring"+(i===1? " r2": i===2? " r3": "");
 ring.style.left=cx+"px"; ring.style.top=cy+"px";
-ring.style.width=(R*2)+"px"; ring.style.height=(R*2)+"px";
+ring.style.width=KW_BASE+"px"; ring.style.height=KW_BASE+"px";
+ring.style.setProperty("--ks0", kwS0.toFixed(4));
+ring.style.setProperty("--ks1", kwS.toFixed(4));
+ring.style.borderWidth=(4/kwS).toFixed(3)+"px";
+ring.style.boxShadow=kwShadow(i);
 ring.style.animationDelay=(i*85)+"ms";
 layer.appendChild(ring);
 }
 document.body.appendChild(layer);
 await sleepRaw(dur+210);
 layer.remove();
+}catch(e){ console.error(e); }
 }
 /* その側のフィールドゾーンにヴァルカンコング単体でいるかどうか */
 function kongAloneNow(p){
