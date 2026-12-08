@@ -2502,6 +2502,14 @@ opacity:0; transition:opacity 1.5s ease;}
 #netDcOverlay .ndc-title{font-size:18px; font-weight:800; margin-bottom:10px;}
 #netDcOverlay .ndc-msg{font-size:14px; line-height:1.7; color:var(--ink);}
 #netDcOverlay .ndc-count{font-size:34px; font-weight:800; color:var(--gold2); margin:10px 0;}
+/* ---- 解放お知らせ（タイトル画面で一度だけ表示する別ウィンドウ） ----
+   Agent Bonclarsフィールドの解放／創造神アニマリアの入手が成立した状態で
+   タイトル画面に戻った時に表示される。画面のどこをタップしても閉じる */
+#unlockNotice{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:96; background:rgba(4,7,16,.88); display:none; align-items:center; justify-content:center; padding:16px;}
+#unlockNotice.on{display:flex;}
+#unlockNotice .un-panel{background:var(--panel); border:1.5px solid var(--gold); border-radius:16px; padding:24px 20px 18px; max-width:420px; width:100%; text-align:center; box-shadow:0 18px 54px rgba(0,0,0,.7);}
+#unlockNotice .un-msg{font-size:16.5px; font-weight:800; line-height:1.8; color:var(--ink);}
+#unlockNotice .un-hint{font-size:12px; color:var(--sub); margin-top:14px;}
 /* ---- オンライン対戦（段階3：再戦） ---- */
 .rm-panel .rm-note{display:none; font-size:14.5px; font-weight:700; color:var(--gold2); margin:0 0 12px; line-height:1.6;}
 .rm-panel .rm-note.on{display:block;}
@@ -2953,6 +2961,7 @@ background:linear-gradient(180deg, rgba(8,13,26,.50), rgba(8,13,26,.60));}
 <div id="artZoom" role="dialog" aria-modal="true" aria-label="カードイラスト拡大表示"><img id="artZoomImg" alt=""></div>
 <div id="netThinkBar" aria-live="polite"></div>
 <div id="netDcOverlay" role="alertdialog" aria-label="接続が切れました"><div class="ndc-panel"><div class="ndc-title">相手の接続が切れました</div><div class="ndc-msg">再接続を待っています…</div><div class="ndc-count" id="netDcCount">60</div><button class="online-big" id="btnNetDcQuit" type="button">対戦をやめてタイトルへ戻る</button></div></div>
+<div id="unlockNotice" role="dialog" aria-modal="true" aria-label="お知らせ"><div class="un-panel"><div class="un-msg" id="unlockNoticeMsg"></div><div class="un-hint">画面をタップすると閉じます</div></div></div>
 <div id="resultModal" role="dialog" aria-modal="true" aria-label="対戦結果"><div class="rm-panel" id="resultPanel"></div></div>
 <div id="turnBanner" aria-hidden="true"><div class="tb-text" id="turnBannerText">Turn 1</div></div>
 <div id="screenFlash" aria-hidden="true"></div>
@@ -3711,7 +3720,7 @@ else if(kind==="win") {beep(523,.12); setTimeout(()=>beep(784,.18),120);} else i
    packreflect=パック開封でカードをめくった時にリフレクションが起こる時の音（普通以上のカードでリフレクションのツヤ帯が駆け抜ける開始タイミングに合わせて1回鳴らす専用音。リフレクションが起こらない出やすいでは鳴らさない）／
    packbackflash=パック開封でレア以上のカードが当たった時に、めくる前にカードの裏面が1回光る時の音（レア／超レアのカードをめくる直前、裏向きのまま裏面が素早く1回光る演出の開始タイミングで1回鳴らす専用音。レア未満では鳴らさない）。
    SEボリューム0%の時は鳴らさない。同じ音の連続タップにも追随できるよう、毎回先頭から再生する */
-const SE_FILES={ deck:"assets/audio/se-deck.mp3", decide:"assets/audio/se-decide.mp3", paper:"assets/audio/se-paper.mp3", select:"assets/audio/se-select.mp3", cancel:"assets/audio/se-cancel.mp3", summon:"assets/audio/se-summon.mp3", mill:"assets/audio/se-mill.mp3", attack:"assets/audio/se-attack.mp3", slash:"assets/audio/se-slash.mp3", destroy:"assets/audio/se-destroy.mp3", damage:"assets/audio/se-damage.mp3", shield:"assets/audio/se-shield.mp3", banner:"assets/audio/se-banner.mp3", banner2:"assets/audio/se-banner2.mp3", showdown:"assets/audio/se-showdown.mp3", showdownemph:"assets/audio/se-showdownemph.mp3", defeatflash:"assets/audio/se-defeatflash.mp3", defeatfade:"assets/audio/se-defeatfade.mp3", powerup:"assets/audio/se-powerup.mp3", powerdown:"assets/audio/se-powerdown.mp3", managrave:"assets/audio/se-managrave.mp3", gravedrop:"assets/audio/se-showdownemph.mp3", finalsummon:"assets/audio/se-finalsummon.mp3", reverse:"assets/audio/se-reverse.mp3", reverseend:"assets/audio/se-reverseend.mp3", lifegain:"assets/audio/se-lifegain.mp3", resurrect:"assets/audio/se-resurrect.mp3", evolve:"assets/audio/se-evolve.mp3", demise:"assets/audio/se-demise.mp3", lulu:"assets/audio/se-lulu.mp3", redslash:"assets/audio/se-redslash.mp3", bear:"assets/audio/se-bear.mp3", falconwind:"assets/audio/se-falconwind.mp3", mikodoll:"assets/audio/se-mikodoll.mp3", icearrow:"assets/audio/se-icearrow.mp3", explosion:"assets/audio/se-explosion.mp3", magiccircle:"assets/audio/se-magiccircle.mp3", kongwave:"assets/audio/se-kongwave.mp3", kongwave2:"assets/audio/se-kongwave2.mp3", kongalone:"assets/audio/se-kongalone.mp3", threadshoot:"assets/audio/se-threadshoot.mp3", spreadpull:"assets/audio/se-spreadpull.mp3", boarshake:"assets/audio/se-boarshake.mp3", boarshake2:"assets/audio/se-boarshake2.mp3", gorgonruler1:"assets/audio/se-gorgonruler1.mp3", gorgonruler2:"assets/audio/se-gorgonruler2.mp3", arkbolt:"assets/audio/se-arkbolt.mp3", cocytus:"assets/audio/se-cocytus.mp3", alvin:"assets/audio/se-alvin.mp3", gandum:"assets/audio/se-gandum.mp3", gandumball:"assets/audio/se-damage.mp3", valzard:"assets/audio/se-valzard.mp3", crow1:"assets/audio/se-crow1.mp3", crow2:"assets/audio/se-crow2.mp3", leoabsorb1:"assets/audio/se-leoabsorb1.mp3", leosummon:"assets/audio/se-leosummon.mp3", leosummon2:"assets/audio/se-leosummon2.mp3", cocytussummon:"assets/audio/se-cocytussummon.mp3", valzardsummon:"assets/audio/se-valzardsummon.mp3", gabrielasummon:"assets/audio/se-gabrielasummon.mp3", godtreesummon:"assets/audio/se-godtreesummon.mp3", godtreesummon2:"assets/audio/se-godtreesummon2.mp3", dominasummon:"assets/audio/se-dominasummon.mp3", dominaorb:"assets/audio/se-dominaorb.mp3", dominasmoke:"assets/audio/se-dominasmoke.mp3", smoke:"assets/audio/se-smoke.mp3", necroelec:"assets/audio/se-necroelec.mp3", reflect:"assets/audio/se-reflect.mp3", leaf:"assets/audio/se-leaf.mp3", garelto:"assets/audio/se-garelto.mp3", cerberus:"assets/audio/se-cerberus.mp3", unicorn:"assets/audio/se-unicorn.mp3", spread:"assets/audio/se-showdown.mp3", fieldsummon:"assets/audio/se-fieldsummon.mp3", fxflash:"assets/audio/se-decide.mp3", decoy:"assets/audio/se-decoy.mp3", lizardtail:"assets/audio/se-lizardtail.mp3", animariavanish:"assets/audio/se-animariavanish.mp3", animarialight:"assets/audio/se-animarialight.mp3", animariawave:"assets/audio/se-showdownemph.mp3", animariawave2:"assets/audio/se-animariawave2.mp3", animariamillloop:"assets/audio/se-animariamillloop.mp3", fondaboom:"assets/audio/se-explosion.mp3", orcalaser:"assets/audio/se-orcalaser.mp3", venomrisen:"assets/audio/se-leoabsorb1.mp3", venomhaizun:"assets/audio/se-bear.mp3", shutenmaru:"assets/audio/se-shutenmaru.mp3", papilio:"assets/audio/se-godtreesummon.mp3", papilioshuffle:"assets/audio/se-papilioshuffle.mp3", numanushi:"assets/audio/se-numanushi.mp3", setflip:"assets/audio/se-paper.mp3", elitewave:"assets/audio/se-kongwave2.mp3", nightchain:"assets/audio/se-nightchain.mp3", nightchain2:"assets/audio/se-nightchain2.mp3", nightchain3:"assets/audio/se-nightchain3.mp3", puniguard:"assets/audio/se-puniguard.mp3", rabbithammer:"assets/audio/se-rabbithammer.mp3", rabbitmove:"assets/audio/se-rabbitmove.mp3", sharksplash:"assets/audio/se-sharksplash.mp3", gorzarklaser:"assets/audio/se-gorzarklaser.mp3", statueguard:"assets/audio/se-statueguard.mp3", stacksummon:"assets/audio/se-stacksummon.mp3", siegcircle:"assets/audio/se-finalsummon.mp3", boxglow:"assets/audio/se-boxglow.mp3", goliathshake:"assets/audio/se-goliathshake.mp3", goliathshake2:"assets/audio/se-goliathshake2.mp3", packcut:"assets/audio/se-reflect.mp3", packcut2:"assets/audio/se-packcut2.mp3", packultra:"assets/audio/se-packultra.mp3", packrare:"assets/audio/se-packrare.mp3", packreflect:"assets/audio/se-packreflect.mp3", packstars:"assets/audio/se-resurrect.mp3", packstarsultra:"assets/audio/se-packstarsultra.mp3", packbackflash:"assets/audio/se-managrave.mp3" };
+const SE_FILES={ deck:"assets/audio/se-deck.mp3", decide:"assets/audio/se-decide.mp3", paper:"assets/audio/se-paper.mp3", select:"assets/audio/se-select.mp3", cancel:"assets/audio/se-cancel.mp3", summon:"assets/audio/se-summon.mp3", mill:"assets/audio/se-mill.mp3", attack:"assets/audio/se-attack.mp3", slash:"assets/audio/se-slash.mp3", destroy:"assets/audio/se-destroy.mp3", damage:"assets/audio/se-damage.mp3", shield:"assets/audio/se-shield.mp3", banner:"assets/audio/se-banner.mp3", banner2:"assets/audio/se-banner2.mp3", showdown:"assets/audio/se-showdown.mp3", showdownemph:"assets/audio/se-showdownemph.mp3", defeatflash:"assets/audio/se-defeatflash.mp3", defeatfade:"assets/audio/se-defeatfade.mp3", powerup:"assets/audio/se-powerup.mp3", powerdown:"assets/audio/se-powerdown.mp3", managrave:"assets/audio/se-managrave.mp3", gravedrop:"assets/audio/se-showdownemph.mp3", finalsummon:"assets/audio/se-finalsummon.mp3", reverse:"assets/audio/se-reverse.mp3", reverseend:"assets/audio/se-reverseend.mp3", lifegain:"assets/audio/se-lifegain.mp3", resurrect:"assets/audio/se-resurrect.mp3", evolve:"assets/audio/se-evolve.mp3", demise:"assets/audio/se-demise.mp3", lulu:"assets/audio/se-lulu.mp3", redslash:"assets/audio/se-redslash.mp3", bear:"assets/audio/se-bear.mp3", falconwind:"assets/audio/se-falconwind.mp3", mikodoll:"assets/audio/se-mikodoll.mp3", icearrow:"assets/audio/se-icearrow.mp3", explosion:"assets/audio/se-explosion.mp3", magiccircle:"assets/audio/se-magiccircle.mp3", kongwave:"assets/audio/se-kongwave.mp3", kongwave2:"assets/audio/se-kongwave2.mp3", kongalone:"assets/audio/se-kongalone.mp3", threadshoot:"assets/audio/se-threadshoot.mp3", spreadpull:"assets/audio/se-spreadpull.mp3", boarshake:"assets/audio/se-boarshake.mp3", boarshake2:"assets/audio/se-boarshake2.mp3", gorgonruler1:"assets/audio/se-gorgonruler1.mp3", gorgonruler2:"assets/audio/se-gorgonruler2.mp3", arkbolt:"assets/audio/se-arkbolt.mp3", cocytus:"assets/audio/se-cocytus.mp3", alvin:"assets/audio/se-alvin.mp3", gandum:"assets/audio/se-gandum.mp3", gandumball:"assets/audio/se-damage.mp3", valzard:"assets/audio/se-valzard.mp3", crow1:"assets/audio/se-crow1.mp3", crow2:"assets/audio/se-crow2.mp3", leoabsorb1:"assets/audio/se-leoabsorb1.mp3", leosummon:"assets/audio/se-leosummon.mp3", leosummon2:"assets/audio/se-leosummon2.mp3", cocytussummon:"assets/audio/se-cocytussummon.mp3", valzardsummon:"assets/audio/se-valzardsummon.mp3", gabrielasummon:"assets/audio/se-gabrielasummon.mp3", godtreesummon:"assets/audio/se-godtreesummon.mp3", godtreesummon2:"assets/audio/se-godtreesummon2.mp3", dominasummon:"assets/audio/se-dominasummon.mp3", dominaorb:"assets/audio/se-dominaorb.mp3", dominasmoke:"assets/audio/se-dominasmoke.mp3", smoke:"assets/audio/se-smoke.mp3", necroelec:"assets/audio/se-necroelec.mp3", reflect:"assets/audio/se-reflect.mp3", leaf:"assets/audio/se-leaf.mp3", garelto:"assets/audio/se-garelto.mp3", cerberus:"assets/audio/se-cerberus.mp3", unicorn:"assets/audio/se-unicorn.mp3", spread:"assets/audio/se-showdown.mp3", fieldsummon:"assets/audio/se-fieldsummon.mp3", fxflash:"assets/audio/se-decide.mp3", decoy:"assets/audio/se-decoy.mp3", lizardtail:"assets/audio/se-lizardtail.mp3", animariavanish:"assets/audio/se-animariavanish.mp3", animarialight:"assets/audio/se-animarialight.mp3", animariawave:"assets/audio/se-showdownemph.mp3", animariawave2:"assets/audio/se-animariawave2.mp3", animariamillloop:"assets/audio/se-animariamillloop.mp3", fondaboom:"assets/audio/se-explosion.mp3", orcalaser:"assets/audio/se-orcalaser.mp3", venomrisen:"assets/audio/se-leoabsorb1.mp3", venomhaizun:"assets/audio/se-bear.mp3", shutenmaru:"assets/audio/se-shutenmaru.mp3", papilio:"assets/audio/se-godtreesummon.mp3", papilioshuffle:"assets/audio/se-papilioshuffle.mp3", numanushi:"assets/audio/se-numanushi.mp3", setflip:"assets/audio/se-paper.mp3", elitewave:"assets/audio/se-kongwave2.mp3", nightchain:"assets/audio/se-nightchain.mp3", nightchain2:"assets/audio/se-nightchain2.mp3", nightchain3:"assets/audio/se-nightchain3.mp3", puniguard:"assets/audio/se-puniguard.mp3", rabbithammer:"assets/audio/se-rabbithammer.mp3", rabbitmove:"assets/audio/se-rabbitmove.mp3", sharksplash:"assets/audio/se-sharksplash.mp3", gorzarklaser:"assets/audio/se-gorzarklaser.mp3", statueguard:"assets/audio/se-statueguard.mp3", stacksummon:"assets/audio/se-stacksummon.mp3", siegcircle:"assets/audio/se-finalsummon.mp3", boxglow:"assets/audio/se-boxglow.mp3", goliathshake:"assets/audio/se-goliathshake.mp3", goliathshake2:"assets/audio/se-goliathshake2.mp3", packcut:"assets/audio/se-reflect.mp3", packcut2:"assets/audio/se-packcut2.mp3", packultra:"assets/audio/se-packultra.mp3", packrare:"assets/audio/se-packrare.mp3", packreflect:"assets/audio/se-packreflect.mp3", packstars:"assets/audio/se-resurrect.mp3", packstarsultra:"assets/audio/se-packstarsultra.mp3", packbackflash:"assets/audio/se-managrave.mp3", unlocknotice:"assets/audio/se-unlocknotice.mp3" };
 /* SEごとの再生音量（指定のない音は1.0＝原音量）。バナー表示音（banner／banner2）と
    POWER増減ウェーブ音（powerup／powerdown）は80%（0.8）で再生する */
 const SE_VOLUMES={ banner:0.8, banner2:0.8, powerup:0.8, powerdown:0.8 };
@@ -7196,7 +7205,7 @@ $("#resultModal").classList.add("on");
    ループせず1回だけ再生する。引き分けの結果画面ではBGMは鳴らさない */
 if(w===0) playResultBgm("win"); else if(w===1) playResultBgm("lose");
 $("#btnRematch").onclick=()=>{ playSe("decide"); hideResult(); rematchCpuKey=lastCpuKey; startGame(false); }; /* 自分のデッキはそのまま、直前のCPUデッキと再戦。未開封パックはストックに残る */
-$("#btnBackSetup").onclick=()=>{ const pkPending=(typeof window.packStockCount==="function")&&window.packStockCount()>0; if(!pkPending) playSe("decide"); hideResult(); $("#graveview").style.display="none"; $("#game").style.display="none"; $("#setup").style.display="block"; startTitleBgm(); if(typeof window.openStockedPacks==="function") window.openStockedPacks(); }; /* タイトルへ戻ると同時に、ストックしたパックを連続で開封する。未開封パックがあり開封へ進む時は、パック開封で決定音を鳴らさないため決定音を省く */
+$("#btnBackSetup").onclick=()=>{ const pkPending=(typeof window.packStockCount==="function")&&window.packStockCount()>0; if(!pkPending) playSe("decide"); hideResult(); $("#graveview").style.display="none"; $("#game").style.display="none"; $("#setup").style.display="block"; startTitleBgm(); if(typeof window.openStockedPacks==="function") window.openStockedPacks(); if(typeof window.checkUnlockNotices==="function") window.checkUnlockNotices(); }; /* タイトルへ戻ると同時に、ストックしたパックを連続で開封する。未開封パックがあり開封へ進む時は、パック開封で決定音を鳴らさないため決定音を省く。解放お知らせは、パック開封へ進んだ場合は開封画面が閉じた時（closePack）に判定される */
 }
 function hideResult(){ stopResultBgmNow(); /* 結果画面を離れるので、再生中の結果画面BGMは止める（タイトルBGM等の従来動作は呼び出し側のまま） */ resultWinner=null; const m=$("#resultModal"); if(m) m.classList.remove("on"); }
 $("#detailModal").addEventListener("click", e=>{ if(e.target.id==="detailModal" && !(detailState&&detailState.closeBtn)) closeDetail(); }); /* closeBtn の詳細はイラスト下の「閉じる」ボタンからのみ閉じる */
@@ -16968,6 +16977,7 @@ $("#graveview").style.display="none"; $("#game").style.display="none"; $("#setup
 startTitleBgm();
 window.scrollTo(0,0);
 if(typeof window.openStockedPacks==="function") window.openStockedPacks(); /* 未開封パックのストックがあれば、タイトルへ戻ると同時に連続で開封する */
+if(typeof window.checkUnlockNotices==="function") window.checkUnlockNotices(); /* 解放お知らせ（初回のみ）：パック開封へ進んだ場合は closePack 側で判定される */
 };
 $("#logwin").addEventListener("click", e=>{ if(e.target.id==="logwin") $("#logwin").classList.remove("on"); });
 
@@ -18241,6 +18251,65 @@ el.innerHTML="Storage 1／Agent Bonclars：所持 "+p.copies+"／"+p.totalCopies
 +(p.complete? "コンプリート達成！ Secret「創造神アニマリア」が解放されました。": "全種を3枚ずつ集めると、Secret「創造神アニマリア」が解放されます。");
 }
 
+/* ============ 解放お知らせ（タイトル画面で一度だけ表示する別ウィンドウ） ============
+   ・Agent Bonclarsのカードを全種1枚以上集めると、フィールドデザイン
+     「Agent Bonclars」が解放される（判定は fieldDesignUnlocked と同じ所持判定）。
+   ・Secret「創造神アニマリア」は、全種3枚ずつ集め切ると解放される
+     （判定は secretUnlocked と同じ）。
+   どちらの条件も、成立した状態でタイトル画面に戻った時に、別ウィンドウで
+   一度だけお知らせする。表示済みフラグは localStorage に保持するため、
+   条件を達成した最初の1回しか表示されない。
+   ウィンドウは画面のどこをタップしても閉じる。両方の条件を同時に満たして
+   いた場合は、Agent Bonclars→創造神アニマリアの順に続けて表示する。
+   表示のたびに専用SE（unlocknotice／添付音源 assets/audio/se-unlocknotice.mp3
+   ＝約2.26秒）を鳴らす */
+const UNLOCK_NOTICE_KEY="animaria-unlock-notice-v1";
+let unlockNoticeFlags={};
+(function(){
+try{
+const raw=localStorage.getItem(UNLOCK_NOTICE_KEY);
+if(raw){ const o=JSON.parse(raw); if(o&&typeof o==="object") unlockNoticeFlags=o; }
+}catch(e){}
+})();
+function saveUnlockNoticeFlags(){
+try{ localStorage.setItem(UNLOCK_NOTICE_KEY, JSON.stringify(unlockNoticeFlags)); }catch(e){}
+}
+let unlockNoticeQueue=[]; /* 表示待ちのお知らせ文（達成順に積む） */
+let unlockNoticeShowing=false;
+function bonclarsFieldUnlocked(){
+try{
+if(typeof FIELD_DESIGNS==="undefined"||typeof fieldDesignUnlocked!=="function") return false;
+const d=FIELD_DESIGNS.find(function(x){ return x.id==="BONCLARS"; });
+return !!(d&&fieldDesignUnlocked(d));
+}catch(e){ return false; }
+}
+function showNextUnlockNotice(){
+const ov=qs("#unlockNotice");
+if(!ov){ unlockNoticeShowing=false; return; }
+const msg=unlockNoticeQueue.shift();
+if(msg==null){ unlockNoticeShowing=false; ov.classList.remove("on"); return; }
+unlockNoticeShowing=true;
+qs("#unlockNoticeMsg").textContent=msg;
+ov.classList.add("on");
+se("unlocknotice"); /* お知らせ表示SE：表示されるたびに添付音源を鳴らす */
+}
+function checkUnlockNotices(){
+/* タイトル画面（#setup）が表示中で、パック開封画面が開いていない時だけ判定する。
+   パック開封の途中で条件を満たした場合は、closePack がタイトルへ戻した直後に
+   改めて呼ばれるので、そちらで表示される */
+const pm=qs("#packModal"); if(pm&&pm.classList.contains("on")) return;
+const st=qs("#setup"); if(!st||st.style.display==="none") return;
+if(!unlockNoticeFlags.bonclars&&bonclarsFieldUnlocked()){
+unlockNoticeFlags.bonclars=true; saveUnlockNoticeFlags();
+unlockNoticeQueue.push("新たなフィールド『Agent Bonclars』を選択できるようになりました。");
+}
+if(!unlockNoticeFlags.god&&typeof secretUnlocked==="function"&&secretUnlocked()){
+unlockNoticeFlags.god=true; saveUnlockNoticeFlags();
+unlockNoticeQueue.push("『創造神アニマリア』のカードを入手しました。");
+}
+if(unlockNoticeQueue.length&&!unlockNoticeShowing) showNextUnlockNotice();
+}
+
 function cardFrontHtml(pick){
 const c=pick.card;
 return '<img src="assets/'+c.id+'.jpg" alt="">'
@@ -18520,6 +18589,7 @@ if(backEl) backEl.style.display="block";
 window.scrollTo(0,0);
 try{ startTitleBgm(); }catch(e){} /* 遷移元画面のBGM（タイトルBGM）へ戻す */
 refreshCollectionUI();
+checkUnlockNotices(); /* タイトル画面へ戻ったので、解放お知らせ（初回のみ）を判定する */
 }
 
 /* ---------- 結線 ---------- */
@@ -18559,12 +18629,18 @@ if(btnClose) btnClose.onclick=function(){
    タイトル画面へ戻る時は、closePack の戻り分岐の中で決定音を鳴らす */
 closePack();
 };
+/* 解放お知らせウィンドウ：画面のどこをタップしても閉じる。
+   表示待ちが残っていれば、次のお知らせを続けて表示する */
+const unlockNoticeEl=qs("#unlockNotice");
+if(unlockNoticeEl) unlockNoticeEl.addEventListener("click", function(){ showNextUnlockNotice(); });
 window.openPackFlow=openPackFlow;
 window.stockPack=stockPack;
 window.packStockCount=packStockCount;
 window.openStockedPacks=openStockedPacks;
 window.refreshCollectionUI=refreshCollectionUI;
+window.checkUnlockNotices=checkUnlockNotices;
 refreshCollectionUI();
+checkUnlockNotices(); /* 起動時（タイトル画面表示中）：既に条件を達成済みで未通知の場合も、最初の1回だけここでお知らせする */
 })();
 </script>
 
@@ -19576,6 +19652,7 @@ el("onlinePage").style.display="none";
 el("setup").style.display="block";
 window.scrollTo(0,0);
 try{ if(typeof startTitleBgm==="function") startTitleBgm(); }catch(e){}
+try{ if(typeof window.checkUnlockNotices==="function") window.checkUnlockNotices(); }catch(e){} /* 解放お知らせ（初回のみ） */
 }
 
 /* ---------- デッキ選択（既存のデッキ選択画面の流儀を流用） ---------- */
