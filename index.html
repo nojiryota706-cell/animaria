@@ -6240,6 +6240,26 @@ rbgmEl.volume=bgmResultVol(); const pr=rbgmEl.play(); if(pr&&pr.catch) pr.catch(
 }
 loadResultBgmBuffers();
 function wait(ms){ if(SET.anim==="off") ms=Math.min(ms,60); else if(SET.anim==="fast") ms=Math.floor(ms*.35); return new Promise(r=>setTimeout(r,ms));}
+/* ---- 安全装置：busy ロックの確実な解除 ----
+   戦闘・召喚・ターン処理の途中で例外が発生すると、busy が立ったまま全ての操作が
+   受け付けられなくなり、対戦がその場で止まってしまう（実際に発生したフリーズの型）。
+   処理をこの関数経由にすることで、例外が起きても必ず busy を解除し、エラーを
+   コンソールと対戦ログに残した上で、対戦を続けられる状態へ戻す */
+async function runBusy(fn){
+busy=true;
+try{ return await fn(); }
+catch(e){ console.error(e); if(typeof G!=="undefined" && G && !G.over) log("※処理中にエラーが発生しましたが、対戦を続行します。"); }
+finally{ busy=false; }
+}
+/* プレイヤー／CPU共通のターン終了を安全に実行する版：例外が起きても busy を必ず解除し、
+   ターンの受け渡し（endTurn 末尾の beginTurn 呼び出し）まで到達していなかった場合は、
+   次のターンの開始へフォールバックして対戦が止まらないようにする */
+async function endTurnSafe(p){
+busy=true;
+try{ await endTurn(p); }
+catch(e){ console.error(e); if(typeof G!=="undefined" && G && !G.over) log("※ターン終了処理でエラーが発生しましたが、対戦を続行します。"); if(typeof G!=="undefined" && G && !G.over && G.turn===p){ try{ await beginTurn(1-p); }catch(e2){ console.error(e2); } } }
+finally{ busy=false; render(); }
+}
 /* ============ 対戦開始SE＋暗転 ============
    対戦開始ボタンを押すと添付音源（assets/battle-start.mp3）を再生し、
    音源の終わりに合わせて画面全体がゆっくり暗転してから次の展開（先行・後行決定）へ移る。
@@ -12563,18 +12583,18 @@ if(stackTgt){
 const how=await askChoice(0, "召喚方法の選択", "カードを『"+DEF[stackTgt.def].name+"』の上に重ねて召喚しますか？", [{label:"重ねて召喚", value:"stack", cls:"primary small"},{label:"通常の召喚", value:"normal", cls:"small"}]);
 if(how==="stack"){
 const hiS=pl.hand.findIndex(c=>c.uid===tInst.uid); if(hiS<0) return;
-busy=true; sel=null;
-await stackSummon(p, hiS);
-busy=false; afterAction();
+sel=null;
+await runBusy(()=>stackSummon(p, hiS));
+afterAction();
 return;
 }
 if(how!=="normal") return; /* ウィンドウが閉じられた場合などは召喚しない */
 }
 }
 if(!canPaySummon(p, handIdx)){ toast("召喚コストが足りません（フィールド＋マナでRANK枚必要）"); return;}
-busy=true; sel=null;
-await doSummon(p, handIdx, opts||{});
-busy=false; afterAction();
+sel=null;
+await runBusy(()=>doSummon(p, handIdx, opts||{}));
+afterAction();
 }
 /* ============ マナゾーンからの召喚（デッキE） ============
    マナゾーンにセットされているカードを、効果でモンスターとしてフィールドゾーンへ召喚する共通処理。
@@ -13660,7 +13680,7 @@ async function startAttack(p, atkUid){
   if(!canAttackWith(p, found.inst)) return; /* 攻撃済み・攻撃不可のモンスターは再攻撃できない */
   const targets=legalAttackTargets(p, found.inst);
   if(targets==="direct"){
-    busy=true; await resolveBattle(p, found.inst, null); busy=false; afterAction(); return;
+    await runBusy(()=>resolveBattle(p, found.inst, null)); afterAction(); return;
   }
   if(pegasusCanDirect(found.inst)){
     /* 相手の場にモンスターがいても、ダイレクトアタックかモンスターへの攻撃かを選べる（蠢く木霊鼠と同じ扱い） */
@@ -13670,7 +13690,7 @@ async function startAttack(p, atkUid){
         [{label:"相手プレイヤーにダイレクトアタック（"+effPower(p, found.inst)+"ダメージ）", value:"direct", cls:"primary small"},{label:"相手モンスターを攻撃する", value:"monster", cls:"small"}]);
       goDirect = v==="direct";
     }
-    if(goDirect){ busy=true; await resolveBattle(p, found.inst, null); busy=false; afterAction(); return; }
+    if(goDirect){ await runBusy(()=>resolveBattle(p, found.inst, null)); afterAction(); return; }
   }
   if(ratCanDirect(found.inst)){
     /* 蠢く木霊鼠：相手の場にモンスターがいてもダイレクトアタックできる */
@@ -13680,15 +13700,15 @@ async function startAttack(p, atkUid){
         [{label:"相手プレイヤーにダイレクトアタック（"+effPower(p, found.inst)+"ダメージ）", value:"direct", cls:"primary small"},{label:"相手モンスターを攻撃する", value:"monster", cls:"small"}]);
       goDirectR = v==="direct";
     }
-    if(goDirectR){ busy=true; await resolveBattle(p, found.inst, null); busy=false; afterAction(); return; }
+    if(goDirectR){ await runBusy(()=>resolveBattle(p, found.inst, null)); afterAction(); return; }
   }
-  if(targets.length===1){ busy=true; await resolveBattle(p, found.inst, targets[0]); busy=false; afterAction(); return; }
+  if(targets.length===1){ await runBusy(()=>resolveBattle(p, found.inst, targets[0])); afterAction(); return; }
   /* let player pick target */
   mode={type:"target", foeSide:1-p, legalTargets:targets.map(m=>m.uid), atkUid,
   hint:"攻撃対象：相手モンスターをタップ",
   cancel:()=>{ mode=null; render(); },
   done:async(defInst)=>{
-    mode=null; busy=true; await resolveBattle(p, findOnField(p,atkUid).inst, defInst); busy=false; afterAction();
+    mode=null; await runBusy(async()=>{ await resolveBattle(p, findOnField(p,atkUid).inst, defInst); }); afterAction();
   }};
   render();
 }
@@ -14426,7 +14446,9 @@ async function resolveBattle(attSide, atkInst, defInst){
      召喚したモンスターが別のサキュバスだった場合は、そのサキュバスも「攻撃を受ける時」効果を
      発動できるため、処理を繰り返す（whileループ）。
      CPUは、この戦闘でサキュバスが敗北するか相打ちになる場合にのみ発動する（弱い難易度では時々見送る） */
+  let sucChain=0; /* 安全装置：入れ替えチェーンの繰り返し上限（通常はマナゾーンの残数で自然に止まるため、到達するのは異常時のみ） */
   while(dDef.fx==="e-succubus"){
+    if(++sucChain>20) break; /* 上限を超えたら、現在の攻撃対象のまま戦闘処理へ進む */
     const locSuc=findOnField(defSide, defInst.uid);
     const hasManaSuc=D.mana.some(c=>c&&DEF[c.def].fx!=="e-evolve"&&DEF[c.def].fx!=="e-demise"&&DEF[c.def].fx!=="s1-ruler");
     if(!(locSuc && hasManaSuc)) break;
@@ -15696,7 +15718,7 @@ const inSummon=G.phase==="summon", inBattle=G.phase==="battle";
 /* そのカードの効果が現在のフェイズで発動対象なら、発動できるかどうかに関わらず
    ボタン自体は返す。発動できない（発動済み・条件未達）ボタンは disabled で返し、
    詳細画面では暗く表示される。盤面のツヤ反射は disabled でないボタンだけに付く */
-const add=(label,kind,ok,when)=>{ btns.push({label, cls:"small", kind, when:when||"", disabled:!ok, fn: ok? async()=>{ busy=true; await useActivated(p,inst,kind); busy=false; afterAction();}: null});};
+const add=(label,kind,ok,when)=>{ btns.push({label, cls:"small", kind, when:when||"", disabled:!ok, fn: ok? async()=>{ await runBusy(()=>useActivated(p,inst,kind)); afterAction();}: null});};
 if(d.fx==="miria"&&inSummon) add("効果：シールドを墓地トップへ（召喚フェイズに1度）","miria", graveTopSwapAvailable(p,"shield")&&!pl.graveSwapUsed[inst.uid], "summon");
 if(d.fx==="bern"&&inSummon) add("効果：ウィーク・ダウンを墓地トップへ（召喚フェイズに1度）","bern", graveTopSwapAvailable(p,"weak")&&!pl.graveSwapUsed[inst.uid], "summon");
 if(d.fx==="gaze"&&inSummon) add("効果：リバース・バトルを墓地トップへ（召喚フェイズに1度）","gaze", graveTopSwapAvailable(p,"reverse")&&!pl.graveSwapUsed[inst.uid], "summon");
@@ -16127,7 +16149,13 @@ G.statusSub=(p===0? (G.turnsTaken===1? "先行1ターン目です。召喚フェ
 setCenter(G.statusMsg, G.statusSub);
 render(); checkTutor();
 if(tutor) await tutorOnBeginTurn(p); /* チュートリアル：プレイヤーの2ターン目開始時（ボアオークのドロー後）にナレーション22〜25を出す */
-if(p===1){ busy=true; await cpuTurn(); busy=false; if(!G.over) await endTurn(1);}
+if(p===1){
+await runBusy(cpuTurn); /* CPUターン処理の途中で例外が起きても busy を必ず解除し、ターン終了処理へ進んで対戦を止めない */
+if(!G.over){
+try{ await endTurn(1); }
+catch(e){ console.error(e); log("※ターン終了処理でエラーが発生しましたが、対戦を続行します。"); if(!G.over && G.turn===1){ try{ await beginTurn(0); }catch(e2){ console.error(e2); } } }
+}
+}
 }
 async function endTurn(p){
 if(G.over) return;
@@ -16893,10 +16921,10 @@ if(s===1 && armedAtk){
 const af=findOnField(0, armedAtk);
 if(af){
 const tg=legalAttackTargets(0, af.inst);
-if(tg==="direct"){ const atk=af.inst; armedAtk=null; busy=true; (async()=>{ await resolveBattle(0, atk, null); busy=false; afterAction(); })(); return; }
-if(!m && (pegasusCanDirect(af.inst)||ratCanDirect(af.inst))){ const atk=af.inst; armedAtk=null; busy=true; (async()=>{ await resolveBattle(0, atk, null); busy=false; afterAction(); })(); return; }
+if(tg==="direct"){ const atk=af.inst; armedAtk=null; (async()=>{ await runBusy(()=>resolveBattle(0, atk, null)); afterAction(); })(); return; }
+if(!m && (pegasusCanDirect(af.inst)||ratCanDirect(af.inst))){ const atk=af.inst; armedAtk=null; (async()=>{ await runBusy(()=>resolveBattle(0, atk, null)); afterAction(); })(); return; }
 if(m){
-if(tg.some(t=>t.uid===m.uid)){ playSe("select"); const atk=af.inst, def=m; armedAtk=null; busy=true; (async()=>{ await resolveBattle(0, atk, def); busy=false; afterAction(); })(); return; } /* 選択音：攻撃対象のカードタップ */
+if(tg.some(t=>t.uid===m.uid)){ playSe("select"); const atk=af.inst, def=m; armedAtk=null; (async()=>{ await runBusy(()=>resolveBattle(0, atk, def)); afterAction(); })(); return; } /* 選択音：攻撃対象のカードタップ */
 toast("そのモンスターは攻撃対象にできません"); return;
 }
 return; /* 相手モンスターがいる時の空き枠タップは無効 */
@@ -16914,16 +16942,16 @@ if(act==="toBattle"){
 if(G.turn===0&&G.phase==="summon"){
 playSe("decide"); /* 決定音：各種ボタンのタップ */
 /* 先行1ターン目は戦闘フェイズに入らず、そのままターン終了へ */
-if((G.turnsTaken||0)===1){ busy=true; (async()=>{ await endTurn(0); busy=false; render();})(); return;}
-G.phase="battle"; busy=true; showPhaseBanner("BATTLE\nPHASE");
-(async()=>{ await bonclarsBattleStart(0); await cocytusCheck(0); busy=false;
+if((G.turnsTaken||0)===1){ endTurnSafe(0); return;}
+G.phase="battle"; showPhaseBanner("BATTLE\nPHASE");
+(async()=>{ await runBusy(async()=>{ await bonclarsBattleStart(0); await cocytusCheck(0); });
 G.statusMsg="戦闘フェイズ"; G.statusSub="まだ戦闘していないモンスターをタップし、続けて相手モンスターをタップすると戦闘します。相手の場が空なら、相手のフィールドゾーンをタップでダイレクトアタック。全て終えたら「ターン終了」へ。";
 setCenter("", G.statusSub); render(); checkTutor();})();
 }
 return;
 }
 if(act==="endTurn"){
-if(G.turn===0&&(G.phase==="battle"||G.phase==="summon")){ playSe("decide"); busy=true; (async()=>{ await endTurn(0); busy=false; render();})();} /* 決定音：各種ボタンのタップ */
+if(G.turn===0&&(G.phase==="battle"||G.phase==="summon")){ playSe("decide"); endTurnSafe(0); } /* 決定音：各種ボタンのタップ */
 return;
 }
 }
