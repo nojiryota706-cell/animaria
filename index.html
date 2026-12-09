@@ -920,11 +920,11 @@ opacity:0; animation:animariaLightCover var(--amd,2.4s) ease-in-out forwards; wi
 .animaria-wave-layer{position:fixed; inset:0; z-index:73; pointer-events:none; overflow:visible;}
 .animaria-wave-ring{position:fixed; border-radius:50%; pointer-events:none; opacity:0;
 border:4px solid rgba(255,255,255,.95); box-shadow:0 0 26px 8px rgba(255,252,235,.55), inset 0 0 26px rgba(255,252,235,.45);
-transform:translate(-50%,-50%) scale(.05); animation:animariaWave var(--awd,.52s) cubic-bezier(.2,.6,.3,1) forwards; will-change:transform,opacity;}
+transform:translate(-50%,-50%) scale(var(--as0,.05)); animation:animariaWave var(--awd,.52s) cubic-bezier(.2,.6,.3,1) forwards; will-change:transform,opacity;}
 .animaria-wave-ring.r2{border-color:rgba(255,246,214,.85); box-shadow:0 0 20px 6px rgba(255,244,200,.45), inset 0 0 20px rgba(255,244,200,.35);}
-@keyframes animariaWave{0%{opacity:0; transform:translate(-50%,-50%) scale(.05);}
+@keyframes animariaWave{0%{opacity:0; transform:translate(-50%,-50%) scale(var(--as0,.05));}
 14%{opacity:1;}
-100%{opacity:0; transform:translate(-50%,-50%) scale(1);}}
+100%{opacity:0; transform:translate(-50%,-50%) scale(var(--as1,1));}}
 .animaria-wave-glow{position:fixed; z-index:72; pointer-events:none; border-radius:10px; opacity:0;
 background:radial-gradient(ellipse at 50% 50%, rgba(255,255,255,.85) 0%, rgba(255,250,225,.4) 55%, rgba(255,250,225,0) 88%);
 box-shadow:0 0 26px 10px rgba(255,250,225,.5); animation:animariaWaveGlow var(--awd,.52s) ease-out forwards;}
@@ -3259,9 +3259,9 @@ const STORAGE1=[
 {id:"s1-centipede", name:"地底百足", rank:0, power:1, n:1, fx:"s1-centipede", designer:"OG", txt:"このカードは手札から裏側にして召喚できる。フィールドゾーンに裏側で存在するこのカードは攻撃できない。相手の攻撃を受ける時にこのカードを表にして、ターン終了時まで戦闘相手のカードのPOWERを－2できる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"s1-wormeater", name:"坑道の捕食者ワームイーター", rank:0, power:2, n:1, fx:"s1-wormeater", designer:"OG", txt:"このカードは手札から裏側にして召喚できる。フィールドゾーンに裏側で存在するこのカードは攻撃できない。相手の攻撃を受ける時にこのカードを表にして、手札のカード1枚を墓地へ送ることができる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"s1-alien", name:"エイリアン", rank:0, power:2, n:1, fx:"s1-alien", designer:"OG", txt:"このカードは手札から裏側にして召喚できる。フィールドゾーンに裏側で存在するこのカードは攻撃できない。相手の攻撃を受ける時にこのカードを表にして、マナを１枚消費してこのカードを墓地へ送り、手札または自分の墓地に存在する『エイリアン・エリート』を召喚できる。", grave:["weak",1], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－1される。"},
-{id:"s1-pursuer", name:"深淵の追走者", rank:1, power:3, n:1, fx:"s1-pursuer", designer:"OG", txt:"このカードは手札から裏側にして召喚する場合コストなしで召喚できる。フィールドゾーンに裏側で存在するこのカードは攻撃できない。相手の攻撃を受ける時にこのカードを表にして、自分と相手のフィールドゾーンにあるカードを1枚ずつ選んで破壊できる。", grave:["boost",1], gtxt:"墓地トップに置かれている場合、自分のモンスターのPOWERが＋1される。"},
+{id:"s1-pursuer", name:"深淵の追走者", rank:1, power:2, n:1, fx:"s1-pursuer", designer:"OG", txt:"このカードは手札から裏側にして召喚する場合コストなしで召喚できる。フィールドゾーンに裏側で存在するこのカードは攻撃できない。相手の攻撃を受ける時にこのカードを表にして、自分と相手のフィールドゾーンにあるカードを1枚ずつ選んで破壊できる。", grave:["boost",1], gtxt:"墓地トップに置かれている場合、自分のモンスターのPOWERが＋1される。"},
 {id:"s1-amnesia", name:"地底土竜アムネシア", rank:1, power:3, n:1, fx:"s1-amnesia", designer:"OG", txt:"このカードは手札から裏側にして召喚する場合コストなしで召喚できる。フィールドゾーンに裏側で存在するこのカードは攻撃できない。相手の攻撃を受ける時にこのカードを表にして、その攻撃を無効にできる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
-{id:"s1-elite", name:"エイリアン・エリート", rank:2, power:4, n:1, fx:"s1-elite", designer:"OG", txt:"このカードは『エイリアン』の効果でしか召喚できない。このカードが『エイリアン』の効果で召喚された時、相手フィールドゾーンにあるカードを1枚選んで破壊できる。その後、次の自分のターン終了時までこのカードのPOWERは＋２される。", grave:["weak",1], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－1される。"},
+{id:"s1-elite", name:"エイリアン・エリート", rank:2, power:3, n:1, fx:"s1-elite", designer:"OG", txt:"このカードは『エイリアン』の効果でしか召喚できない。このカードが『エイリアン』の効果で召喚された時、相手フィールドゾーンにあるカードを1枚選んで破壊できる。その後、次の自分のターン終了時までこのカードのPOWERは＋２される。", grave:["weak",1], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－1される。"},
 {id:"s1-plusdrv", name:"プラス・ドライバ", rank:0, power:2, n:1, fx:"s1-plusdrv", designer:"ORK", txt:"このカードは『マイナス・ドライバ』の上に重ねて召喚できる。下にカードが重なっているこのカードが破壊された時は、重ねてあるこのカードだけ墓地トップへ送る。下にカードが重なっている状態のこのカードはリバース・バトルの影響を受けず、相手カードとの戦闘時、POWERを＋２する。", grave:["resurrect",1], gtxt:"墓地トップに置かれた時、自分のフィールドゾーンに空きがあればマナカードを1枚消費することで自分のフィールドゾーンに再び召喚することができる。"},
 {id:"s1-minusdrv", name:"マイナス・ドライバ", rank:0, power:2, n:1, fx:"s1-minusdrv", designer:"ORK", txt:"このカードは『プラス・ドライバ』の上に重ねて召喚できる。下にカードが重なっているこのカードが破壊された時は、重ねてあるこのカードだけ墓地トップへ送る。下にカードが重なっている状態のこのカードはリバース・バトルの影響を受けず、相手カードとの戦闘時、戦闘相手カードのPOWERを−２する。", grave:["resurrect",1], gtxt:"墓地トップに置かれた時、自分のフィールドゾーンに空きがあればマナカードを1枚消費することで自分のフィールドゾーンに再び召喚することができる。"},
 {id:"s1-boxdrv", name:"ボックス・ドライバ", rank:3, power:2, n:1, fx:"s1-boxdrv", designer:"ORK", txt:"このカードは『プラス・ドライバ』と『マイナスドライバ』が重なっているカードの上にコストなしで重ねて召喚できる。重なっているこのカードが破壊された時は、上に重ねたこのカードだけ墓地トップへ送る。下にカードが重なっている状態のこのカードはリバース・バトルの影響を受けず、このカードに重なっているカード１枚につき、このカードのPOWERを＋2する。", grave:["final",1], gtxt:"墓地トップに置かれた時、マナカードを1枚消費することで、このカードを手札に加えることができる。"},
@@ -3317,6 +3317,23 @@ for(const k in DEF){ const c=DEF[k], g=c.grave;
 let uidSeq = 1;
 let G = null; // game state
 let SET = {deck:"A", cpuDeck:"random", diff:"normal", anim:"normal", bgmVol:2, seVol:2, theme:"cpu"};
+/* 設定ページの4項目（BGMボリューム／SEボリューム／テーマ曲の選定／効果の演出）は
+   localStorage に保持し、ブラウザを閉じても次回開いた時に復元する
+   （所持カードやオリジナルデッキと同じ保存方式）。タイトル画面側の選択
+   （使用デッキ／CPUデッキ／難易度）は対象外で、従来通り開いている間だけ保持する。
+   読み込みは SET の初期化直後に行い、タイトルBGMの開始（後段）より前に済ませる */
+const SETTINGS_KEY="animaria-settings-v1";
+function saveSettings(){ try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify({bgmVol:SET.bgmVol, seVol:SET.seVol, theme:SET.theme, anim:SET.anim})); }catch(e){} }
+(function loadSettings(){
+let raw=null; try{ raw=localStorage.getItem(SETTINGS_KEY); }catch(e){}
+if(!raw) return;
+try{ const o=JSON.parse(raw); if(!o||typeof o!=="object") return;
+const bv=parseInt(o.bgmVol,10); if(!isNaN(bv)&&bv>=0&&bv<=4) SET.bgmVol=bv;
+const sv=parseInt(o.seVol,10); if(!isNaN(sv)&&sv>=0&&sv<=4) SET.seVol=sv;
+if(["cpu","me","A","B","C","D","E"].indexOf(o.theme)>=0) SET.theme=o.theme;
+if(o.anim==="normal"||o.anim==="fast") SET.anim=o.anim;
+}catch(e){}
+})();
 let lastCpuKey = null; /* 直前の対戦で実際に戦ったCPUデッキ（「もう一度対戦」で同デッキと再戦するために保持） */
 let rematchCpuKey = null; /* 「もう一度対戦」押下時に次回 startGame へ渡すCPUデッキ（1回だけ消費する） */
 let RECORD = {w:0, l:0, d:0};
@@ -8303,6 +8320,11 @@ if(fxL) fxL.layer.remove();
    短く出す簡略版にする */
 async function playAnimariaWaveFx(p, idx){
 playAnimariaWaveSe(); /* 効果発動SE（2音源重ね）：波動・振動の開始と同時に鳴らす（演出オフ判定より前に鳴らすため、演出オフでも音は鳴る） */
+/* 波動・振動は見た目だけの演出：万一ここで例外が起きても、効果処理自体へは
+   絶対に伝播させない（演出の失敗で対戦が止まったり画面遷移したりしないように。
+   ヴァルカンコングの赤い波動と同じガード） */
+let shakeEl=null, waveLayer=null;
+try{
 if(SET.anim==="off") return;
 if(fxReducedMotion()){ await playFxSimple(p, idx, "animaria-light-simple"); return; }
 const rect=captureZone("field",p,idx); if(!rect) return;
@@ -8311,26 +8333,45 @@ const dur= fast? 360: 520;
 const cx=rect.left+rect.width/2, cy=rect.top+rect.height/2;
 /* 波動が画面全体へ届くよう、画面の四隅までの最大距離を最終半径にする */
 const R=Math.max(Math.hypot(cx,cy), Math.hypot(window.innerWidth-cx,cy), Math.hypot(cx,window.innerHeight-cy), Math.hypot(window.innerWidth-cx,window.innerHeight-cy));
-const shakeEl=startScreenShake(); /* 画面全体の振動（波動と同時に始める） */
+shakeEl=startScreenShake(); /* 画面全体の振動（波動と同時に始める） */
 const layer=document.createElement("div");
+waveLayer=layer;
 layer.className="animaria-wave-layer";
 layer.style.setProperty("--awd", dur+"ms");
 const glow=document.createElement("div");
 glow.className="animaria-wave-glow";
 glow.style.left=rect.left+"px"; glow.style.top=rect.top+"px"; glow.style.width=rect.width+"px"; glow.style.height=rect.height+"px";
 layer.appendChild(glow);
+/* 波動の輪は小さな要素（256px）を拡大して描く。画面の四隅まで届く実寸
+   （直径2R px）の要素をそのまま作ると、スマホでは1枚あたり物理画素で
+   数千万画素級の巨大なレイヤーになり、端末側のメモリ不足でページごと
+   落とされてタイトル画面へ戻されてしまう恐れがある（ヴァルカンコングの
+   赤い波動で実際に起きた不具合と同じ描き方だったための予防的な同方式化）。
+   最終倍率（2R／256）をCSS変数 --as1、開始倍率（従来の .05 相当）を --as0
+   としてアニメーションへ渡し、線の太さと影の長さは倍率で割って指定する
+   ことで、広がり方・線の太さ・影の見た目は従来と一致させる */
+const AW_BASE=256, awS=(R*2)/AW_BASE, awS0=0.05*awS;
+const AW_SHADOWS=[
+"0 0 26px 8px rgba(255,252,235,.55), inset 0 0 26px rgba(255,252,235,.45)",
+"0 0 20px 6px rgba(255,244,200,.45), inset 0 0 20px rgba(255,244,200,.35)"];
+const awShadow=i=> AW_SHADOWS[i].replace(/[\d.]+px/g, v=> (parseFloat(v)/awS).toFixed(2)+"px");
 for(let i=0;i<2;i++){
 const ring=document.createElement("div");
 ring.className="animaria-wave-ring"+(i===1? " r2": "");
 ring.style.left=cx+"px"; ring.style.top=cy+"px";
-ring.style.width=(R*2)+"px"; ring.style.height=(R*2)+"px";
+ring.style.width=AW_BASE+"px"; ring.style.height=AW_BASE+"px";
+ring.style.setProperty("--as0", awS0.toFixed(4));
+ring.style.setProperty("--as1", awS.toFixed(4));
+ring.style.borderWidth=(4/awS).toFixed(3)+"px";
+ring.style.boxShadow=awShadow(i);
 ring.style.animationDelay=(i*120)+"ms";
 layer.appendChild(ring);
 }
 document.body.appendChild(layer);
 await sleepRaw(dur+200);
-layer.remove();
-stopScreenShake(shakeEl);
+layer.remove(); waveLayer=null;
+stopScreenShake(shakeEl); shakeEl=null;
+}catch(e){ console.error(e); if(waveLayer) waveLayer.remove(); if(shakeEl) stopScreenShake(shakeEl); }
 }
 /* ---- ネクロ・リバイバー／アーク・アレキサンダー：復活したカードへ走る小さな電流 ----
    ネクロ・リバイバーの効果でリフレクト・ガードナーを復活させた時、または
@@ -17689,7 +17730,8 @@ $("#btnHowto").onclick=()=>{ playSe("decide"); $("#setup").style.display="none";
 /* ============ 設定ページ（タイトル画面の「設定」ボタンで開く別ページ） ============
    BGMボリューム／SEボリューム（5段階：0%／50%／100%／150%／200%）、テーマ曲の選定
    （相手のデッキ準拠／自分のデッキ準拠／各デッキ名）、効果の演出（通常／簡略）を
-   設定する。保持方式は従来の設定と同じく SET オブジェクト（メモリ上）とする */
+   設定する。変更した4項目はその都度 localStorage へ保存され（saveSettings）、
+   次回開いた時も復元される（読み込みは SET 初期化直後の loadSettings） */
 function syncSettingsUI(){
 document.querySelectorAll("#bgmVolBar .vol-tick").forEach(b=>{ const on=+b.dataset.v===SET.bgmVol; b.classList.toggle("sel", on); b.setAttribute("aria-checked", on?"true":"false"); });
 document.querySelectorAll("#seVolBar .vol-tick").forEach(b=>{ const on=+b.dataset.v===SET.seVol; b.classList.toggle("sel", on); b.setAttribute("aria-checked", on?"true":"false"); });
@@ -17697,10 +17739,10 @@ $("#themeSel").value=SET.theme;
 document.querySelectorAll("#fxSeg button").forEach(b=>b.classList.toggle("sel", b.dataset.f===SET.anim));
 }
 $("#btnSettings").onclick=()=>{ playSe("decide"); syncSettingsUI(); $("#setup").style.display="none"; $("#settings").style.display="block"; window.scrollTo(0,0); };
-document.querySelectorAll("#bgmVolBar .vol-tick").forEach(b=>{ b.onclick=()=>{ SET.bgmVol=+b.dataset.v; syncSettingsUI(); applyBgmVolume(); playSe("select"); }; });
-document.querySelectorAll("#seVolBar .vol-tick").forEach(b=>{ b.onclick=()=>{ SET.seVol=+b.dataset.v; syncSettingsUI(); playSe("select"); }; }); /* 選択音は新しいSEボリュームで鳴る（一番左では無音） */
-$("#themeSel").onchange=e=>{ SET.theme=e.target.value; playSe("select"); };
-document.querySelectorAll("#fxSeg button").forEach(b=>{ b.onclick=()=>{ SET.anim=b.dataset.f; syncSettingsUI(); playSe("select"); }; }); /* 効果の演出：「通常」＝従来の標準側、「簡略」＝従来の高速（短縮）側 */
+document.querySelectorAll("#bgmVolBar .vol-tick").forEach(b=>{ b.onclick=()=>{ SET.bgmVol=+b.dataset.v; saveSettings(); syncSettingsUI(); applyBgmVolume(); playSe("select"); }; });
+document.querySelectorAll("#seVolBar .vol-tick").forEach(b=>{ b.onclick=()=>{ SET.seVol=+b.dataset.v; saveSettings(); syncSettingsUI(); playSe("select"); }; }); /* 選択音は新しいSEボリュームで鳴る（一番左では無音） */
+$("#themeSel").onchange=e=>{ SET.theme=e.target.value; saveSettings(); playSe("select"); };
+document.querySelectorAll("#fxSeg button").forEach(b=>{ b.onclick=()=>{ SET.anim=b.dataset.f; saveSettings(); syncSettingsUI(); playSe("select"); }; }); /* 効果の演出：「通常」＝従来の標準側、「簡略」＝従来の高速（短縮）側 */
 document.querySelectorAll("[data-back]").forEach(b=>{ b.onclick=()=>{ playSe("decide"); $("#howto").style.display="none"; $("#cardlist").style.display="none"; $("#settings").style.display="none";
 if(G&&$("#game").dataset.open==="1"){ $("#game").style.display="flex";} else { $("#setup").style.display="block"; startTitleBgm(); } };});
 /* ============ オリジナルデッキ（デッキ編集） ============
