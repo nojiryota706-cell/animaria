@@ -2976,8 +2976,8 @@ background:linear-gradient(180deg, rgba(8,13,26,.50), rgba(8,13,26,.60));}
    レアリティ区分（涼太の指定）：
    ・出やすい…Storage 1の全RANK0カード
    ・普通…Storage 1の全RANK1カード
-   ・レア…ジークムント／ジークリンデを除くStorage 1のRANK2カード、Agent Bonclarsの全カード
-   ・超レア…Storage 1の全RANK3カード、ジークムント、ジークリンデ
+   ・レア…Storage 1のRANK2カード、Agent Bonclarsの全カード
+   ・超レア…Storage 1の全RANK3カード（ジークムント、ジークリンデを含む。両カードは2026-12-09にRANK3化され、cardRarity でも個別に ultra と判定される）
    Secret（創造神アニマリア）は、Storage 1とAgent Bonclarsの全カードを
    3枚ずつ集め切った時点で解放される（パックからは出現しない） */
 "use strict";
@@ -3263,7 +3263,7 @@ const STORAGE1=[
 {id:"s1-boxdrv", name:"ボックス・ドライバ", rank:3, power:2, n:1, fx:"s1-boxdrv", designer:"ORK", txt:"このカードは『プラス・ドライバ』と『マイナスドライバ』が重なっているカードの上にコストなしで重ねて召喚できる。重なっているこのカードが破壊された時は、上に重ねたこのカードだけ墓地トップへ送る。下にカードが重なっている状態のこのカードはリバース・バトルの影響を受けず、このカードに重なっているカード１枚につき、このカードのPOWERを＋2する。", grave:["final",1], gtxt:"墓地トップに置かれた時、マナカードを1枚消費することで、このカードを手札に加えることができる。"},
 {id:"s1-puni", name:"ぷにスライム", rank:0, power:1, n:1, fx:"s1-puni", txt:"このカードは戦闘フェイズ毎に1度、戦闘では破壊されない。", grave:["weak",1], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－1される。"},
 {id:"s1-rabbit", name:"スタンピング・ラビット", rank:0, power:2, n:1, fx:"s1-rabbit", txt:"このカードが相手プレイヤーにダメージを与えた時、相手の手札1枚をランダムに墓地へ送ることができる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
-{id:"s1-night", name:"ナイト・ブリンガー", rank:1, power:3, n:1, fx:"s1-night", txt:"このカードを手札から召喚した時、相手フィールドゾーンのカード1枚を選んで、相手の空いているマナゾーンにマナカードとしてセットすることができる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
+{id:"s1-night", name:"ナイト・ブリンガー", rank:1, power:2, n:1, fx:"s1-night", txt:"このカードを手札から召喚した時、相手フィールドゾーンのカード1枚を選んで、相手の空いているマナゾーンにマナカードとしてセットすることができる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"s1-dshark", name:"ドラゴ・シャーク", rank:2, power:4, n:1, fx:"s1-dshark", txt:"このカードを手札から召喚した時、ターン終了時まで相手フィールドゾーンのカード全てのPOWERを－2する。", grave:["boost",1], gtxt:"墓地トップに置かれている場合、自分のモンスターのPOWERが＋1される。"},
 {id:"s1-dlee", name:"ドラゴン・リー", rank:0, power:1, n:1, fx:"s1-dlee", designer:"TM", txt:"このカードを手札から召喚した時、このカードのPOWERを＋2できる。この効果を発動したターン終了時、このカードは破壊される。", grave:["boost",1], gtxt:"墓地トップに置かれている場合、自分のモンスターのPOWERが＋1される。"},
 {id:"s1-mdragon", name:"マスター・ドラゴン", rank:1, power:3, n:1, fx:"s1-mdragon", designer:"TM", txt:"このカードが自分のフィールドゾーンに存在する時、『ドラゴン・リー』は自身の効果で破壊されなくなる。", grave:["resurrect",1], gtxt:"墓地トップに置かれた時、自分のフィールドゾーンに空きがあればマナカードを1枚消費することで自分のフィールドゾーンに再び召喚することができる。"},
@@ -3271,12 +3271,17 @@ const STORAGE1=[
    手札から召喚した時、手札か墓地にある相方をフィールドゾーンへ召喚できる（任意・召喚権とは別扱い）。
    手札からの追加召喚は doSummon（extra／free）経由のため相方側の「手札から召喚した時」も連鎖し得るが、
    墓地からの召喚はネクロ・リバイバーと同じ手動配置で onSummonFx を通さない（「手札から召喚した時」は発動しない）。
-   もう一方の固有効果は常時効果：自分の墓地トップに相方が置かれている間だけ effPower で適用する
-   （ジークムント側は自軍全て＋2、ジークリンデ側は相手全て－2。ジークリンデ側の－2は
+   もう一方の固有効果は常時効果：自分フィールドゾーンに相方がいる間だけ effPower で適用する
+   （ジークムント側は自軍全て＋2、ジークリンデ側は相手全て－2。両者が同時に
+   自分フィールドゾーンに存在する状態では両方の常時効果が同時に適用され、
+   魔法陣エフェクトも赤・青が同時に発生する。ジークリンデ側の－2は
    アズール／ゴルザークと同じく「相手の効果を受けない」対象には効かない）。
-   墓地トップの相方自身の墓地効果（ブースト＋2／ウィーク・ダウン－2）は graveMods 側で別途働く */
-{id:"s1-siegmund", name:"ジークムント", rank:2, power:2, n:1, fx:"s1-siegmund", txt:"このカードを手札から召喚した時、自分の手札か墓地にある『ジークリンデ』を自分フィールドゾーンに召喚できる。自分の墓地トップに『ジークリンデ』が置かれている時、自分フィールドゾーンにある全てのカードはPOWERが＋２される。", grave:["boost",2], gtxt:"墓地トップに置かれている場合、自分のモンスターのPOWERが＋2される。"},
-{id:"s1-sieglinde", name:"ジークリンデ", rank:2, power:2, n:1, fx:"s1-sieglinde", txt:"このカードを手札から召喚した時、自分の手札か墓地にある『ジークムント』を自分フィールドゾーンに召喚できる。自分の墓地トップに『ジークムント』が置かれている時、相手フィールドゾーンにある全てのカードはPOWERが−２される。", grave:["weak",2], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－2される。"},
+   相方自身の墓地効果（ブースト＋2／ウィーク・ダウン－2）は graveMods 側で別途働く。
+   2026-12-09にRANK2→RANK3へ変更。RANK3のためオリジナルデッキでは各1枚まで
+   （customCardCap が RANK3 を1枚に制限し、保存済みデッキ／スロットの読み込み時にも
+   2枚以上は各1枚へ自動で減らされる） */
+{id:"s1-siegmund", name:"ジークムント", rank:3, power:2, n:1, fx:"s1-siegmund", txt:"このカードを手札から召喚した時、自分の手札か墓地にある『ジークリンデ』を自分フィールドゾーンに召喚できる。自分フィールドゾーンに『ジークリンデ』がある時、自分フィールドゾーンの全てのカードはPOWERが＋２される。", grave:["boost",2], gtxt:"墓地トップに置かれている場合、自分のモンスターのPOWERが＋2される。"},
+{id:"s1-sieglinde", name:"ジークリンデ", rank:3, power:2, n:1, fx:"s1-sieglinde", txt:"このカードを手札から召喚した時、自分の手札か墓地にある『ジークムント』を自分フィールドゾーンに召喚できる。自分フィールドゾーンに『ジークムント』がある時、相手フィールドゾーンの全てのカードはPOWERが−２される。", grave:["weak",2], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－2される。"},
 /* 2026-12-08追加の1種（デザイナー表記なし）：巨大なゴリアテ。Storage 1は30種になる。
    RANK3のため収集システムのレアリティは「超レア」（cardRarity が RANK3 を ultra と判定するため、
    プールへの追加だけで自動的に対象になる）。
@@ -3552,8 +3557,8 @@ if(DEF[battleCtx.foe.def].fx==="s1-minusdrv" && isStacked(battleCtx.foe)) v -= 2
 }
 if(inst.elitePlus) v += inst.elitePlus; /* エイリアン・エリート：召喚時の＋2（次の自分のターン終了時まで） */
 { const gzAura = fieldList(1-p).some(m=>DEF[m.def].fx==="s1-gorzark" && m.gorzarkAura); if(gzAura && !oppFxImmune(p, inst)) v -= 2; } /* 原始の森王ゴルザーク：リザレクションで再び召喚された状態で存在する限り、相手の全モンスターのPOWER－2（アズールと同じ常時効果方式。ゴルザークが場を離れると消え、後から場へ出たモンスターにも効く。相手の効果を受けない対象には効かない） */
-{ const sgTop=fxTopGrave(p); if(sgTop && sgTop.def==="s1-sieglinde" && fieldList(p).some(m=>DEF[m.def].fx==="s1-siegmund")) v += 2; } /* ジークムント：自分の墓地トップに『ジークリンデ』が置かれている間、ジークムントが場にいる限り自軍全てのPOWER＋2（自分のカードの常時効果のため、相手の効果を受けない対象にも通常通り効く） */
-{ const slTop=fxTopGrave(1-p); if(slTop && slTop.def==="s1-siegmund" && fieldList(1-p).some(m=>DEF[m.def].fx==="s1-sieglinde") && !oppFxImmune(p, inst)) v -= 2; } /* ジークリンデ：相手の墓地トップに『ジークムント』が置かれている間、相手のジークリンデが場にいる限り自軍全てのPOWER－2（アズールと同じ常時効果方式。相手の効果を受けない対象には効かない） */
+{ const flSg=fieldList(p); if(flSg.some(m=>DEF[m.def].fx==="s1-siegmund") && flSg.some(m=>DEF[m.def].fx==="s1-sieglinde")) v += 2; } /* ジークムント：自分フィールドゾーンに『ジークリンデ』がある間（ジークムントとジークリンデが同時に存在する間）、自軍全てのPOWER＋2（自分のカードの常時効果のため、相手の効果を受けない対象にも通常通り効く） */
+{ const flSl=fieldList(1-p); if(flSl.some(m=>DEF[m.def].fx==="s1-sieglinde") && flSl.some(m=>DEF[m.def].fx==="s1-siegmund") && !oppFxImmune(p, inst)) v -= 2; } /* ジークリンデ：相手フィールドゾーンに『ジークムント』がある間（ジークムントとジークリンデが同時に存在する間）、相手のジークリンデが場にいる限り自軍全てのPOWER－2（アズールと同じ常時効果方式。相手の効果を受けない対象には効かない） */
 if(d.fx==="rhino" && G.turn===p){ const rt=fxTopGrave(p); if(rt) v += DEF[rt.def].power; }
 { const azulN = fieldList(1-p).filter(m=>DEF[m.def].fx==="azul").length; if(azulN && !oppFxImmune(p, inst)) v -= azulN*2; }
 
@@ -3600,8 +3605,8 @@ if(d.fx==="s1-plusdrv" && isStacked(inst)) parts.push("プラス・ドライバ�
 if(d.fx==="s1-minusdrv" && isStacked(inst)) parts.push("マイナス・ドライバ固有効果：相手カードとの戦闘時、戦闘相手のPOWER－2（相手側に適用）");
 if(inst.elitePlus) parts.push("エイリアン・エリート固有効果＋"+inst.elitePlus+"（次の自分のターン終了時まで）");
 { const gzAura = fieldList(1-p).some(m=>DEF[m.def].fx==="s1-gorzark" && m.gorzarkAura); if(gzAura) parts.push(oppFxImmune(p, inst)? "原始の森王ゴルザーク固有効果は無効（相手の効果を受けない）" : "原始の森王ゴルザーク固有効果－2（リザレクションで再び召喚された状態で存在する間）"); }
-{ const sgTopB=fxTopGrave(p); if(sgTopB && sgTopB.def==="s1-sieglinde" && fieldList(p).some(m=>DEF[m.def].fx==="s1-siegmund")) parts.push("ジークムント固有効果＋2（自分の墓地トップに『ジークリンデ』が置かれている間）"); }
-{ const slTopB=fxTopGrave(1-p); if(slTopB && slTopB.def==="s1-siegmund" && fieldList(1-p).some(m=>DEF[m.def].fx==="s1-sieglinde")) parts.push(oppFxImmune(p, inst)? "ジークリンデ固有効果は無効（相手の効果を受けない）" : "ジークリンデ固有効果－2（相手の墓地トップに『ジークムント』が置かれている間）"); }
+{ const flSgB=fieldList(p); if(flSgB.some(m=>DEF[m.def].fx==="s1-siegmund") && flSgB.some(m=>DEF[m.def].fx==="s1-sieglinde")) parts.push("ジークムント固有効果＋2（自分フィールドゾーンに『ジークリンデ』がある間）"); }
+{ const flSlB=fieldList(1-p); if(flSlB.some(m=>DEF[m.def].fx==="s1-sieglinde") && flSlB.some(m=>DEF[m.def].fx==="s1-siegmund")) parts.push(oppFxImmune(p, inst)? "ジークリンデ固有効果は無効（相手の効果を受けない）" : "ジークリンデ固有効果－2（相手フィールドゾーンに『ジークムント』がある間）"); }
 if(d.fx==="rhino"){ if(G.turn===p && fxTopGrave(p)) parts.push("ライノタンク固有効果＋"+DEF[fxTopGrave(p).def].power+"（自分のターン中・墓地トップのPOWER分）"); else if(G.turn!==p) parts.push("ライノタンク固有効果は自分のターン中のみ"); }
 { const azulN = fieldList(1-p).filter(m=>DEF[m.def].fx==="azul").length; const immAzul = oppFxImmune(p, inst); if(azulN) parts.push(immAzul? "アズール常時効果は無効（相手の効果を受けない）" : "アズール常時効果－"+(azulN*2)+"（相手のアズールが場にいる間）"); }
 
@@ -4807,9 +4812,10 @@ const pr=a.play(); if(pr&&pr.catch) pr.catch(()=>{});
    ジークムントの効果が適用された時に赤い魔法陣がジークムントに、ジークリンデの
    効果が適用された時に青い魔法陣がジークリンデに浮かび上がるエフェクト
    （playMagicCircleFx の色指定版）の専用音。赤・青どちらの魔法陣でも同じ
-   音源を共用する。対象は、相方召喚の効果が発動した時と、常時効果
+   音源を共用する。対象は、常時効果
    （ジークムント＝自軍全て＋2／ジークリンデ＝相手全て－2）が適用され
-   始めた時（checkSiegAura 経由）。鳴らすタイミングは緑の魔法陣と同じく、
+   始めた時（checkSiegAura 経由。赤・青の魔法陣が同時に発生し、SEは
+   二重に鳴らさず赤側の1回だけ鳴らす）。鳴らすタイミングは緑の魔法陣と同じく、
    発動元の2回フラッシュの後、魔法陣が浮かび上がる瞬間に統一する
    （演出オフ／モーション軽減時も音は鳴る。魔法陣SEと同じ扱い）。
    前の音を止めずに重ねて再生する
@@ -7928,24 +7934,28 @@ kongAloneState[p]=false;
 }
 }
 /* ジークムント／ジークリンデの常時効果（オーラ）の適用状態：
-   sg＝自分の墓地トップに『ジークリンデ』が置かれていて、自分のフィールドゾーンに
-   ジークムントがいる（自軍全てのPOWER＋2が適用されている状態）。
-   sl＝自分の墓地トップに『ジークムント』が置かれていて、自分のフィールドゾーンに
-   ジークリンデがいる（相手全てのPOWER－2が適用されている状態）。
+   sg＝自分フィールドゾーンに『ジークリンデ』があり、かつジークムントもいる
+   （自軍全てのPOWER＋2が適用されている状態）。
+   sl＝自分フィールドゾーンに『ジークムント』があり、かつジークリンデもいる
+   （相手全てのPOWER－2が適用されている状態）。
+   両者は「ジークムントとジークリンデが互いにフィールドに存在する状態」で
+   常に同時に成り立つ（片方だけが成り立つことはない）。
    判定式は effPower 内の常時効果の条件と揃える */
 function siegAuraNow(p){
 if(!G||!G.players[p]) return {sg:false, sl:false};
-const top=fxTopGrave(p);
-if(!top) return {sg:false, sl:false};
 const hasSg=fieldList(p).some(m=>DEF[m.def].fx==="s1-siegmund");
 const hasSl=fieldList(p).some(m=>DEF[m.def].fx==="s1-sieglinde");
-return { sg: top.def==="s1-sieglinde" && hasSg, sl: top.def==="s1-siegmund" && hasSl };
+const both=hasSg&&hasSl;
+return { sg: both, sl: both };
 }
 let siegAuraState={0:{sg:false, sl:false}, 1:{sg:false, sl:false}}; /* side -> オーラの適用状態（「適用され始めた瞬間」の魔法陣を一度だけ出すための遷移検出。コング単体の kongAloneState と同じ方式） */
 /* ジークムント／ジークリンデの常時効果が「適用され始めた瞬間」を検出して、
    発動元のカードに色付きの魔法陣を浮かび上がらせる（ジークムント＝赤い魔法陣／
-   ジークリンデ＝青い魔法陣。どちらも専用SE（playSiegCircleSe）を魔法陣の
-   タイミングで鳴らす）。適用されている間は出し直さず（遷移だけを見る）、
+   ジークリンデ＝青い魔法陣）。両者の常時効果は「互いにフィールドに存在する状態」
+   で同時に適用されるため、魔法陣エフェクトも赤・青を同時に発生させる
+   （順番に1つずつではなく、両方を同じタイミングで開始し、終わるまで待つ。
+   専用SE（playSiegCircleSe）は同時に鳴らすと二重になるため、赤側の1回だけ鳴らす）。
+   適用されている間は出し直さず（遷移だけを見る）、
    適用が切れたら次に適用された時に再び出せるよう状態を戻す。
    盤面が変わる主な経路（召喚処理の完了時／マナゾーンからの召喚の完了時／
    破壊処理の完了時／戦闘処理の完了時／ターン終了時）から呼ばれる。
@@ -7954,20 +7964,20 @@ async function checkSiegAura(p){
 if(!G||!G.players[p]||G.over) return;
 const now=siegAuraNow(p);
 const st=siegAuraState[p];
-if(now.sg && !st.sg){
-st.sg=true;
+const fireSg=now.sg && !st.sg;
+const fireSl=now.sl && !st.sl;
+st.sg=now.sg; st.sl=now.sl; /* 状態は先に確定させる（同時発生の待機中に再入しても二重に出さない） */
+if(!fireSg&&!fireSl) return;
+const jobs=[];
+if(fireSg){
 const mSg=fieldList(p).find(m=>DEF[m.def].fx==="s1-siegmund");
-if(mSg){ const locSg=findOnField(p, mSg.uid); if(locSg) await playMagicCircleFx(p, locSg.idx, mSg.uid, {color:"red", se:"sieg"}); }
-} else if(!now.sg){
-st.sg=false;
+if(mSg){ const locSg=findOnField(p, mSg.uid); if(locSg) jobs.push(playMagicCircleFx(p, locSg.idx, mSg.uid, {color:"red", se:"sieg"})); }
 }
-if(now.sl && !st.sl){
-st.sl=true;
+if(fireSl){
 const mSl=fieldList(p).find(m=>DEF[m.def].fx==="s1-sieglinde");
-if(mSl){ const locSl=findOnField(p, mSl.uid); if(locSl) await playMagicCircleFx(p, locSl.idx, mSl.uid, {color:"blue", se:"sieg"}); }
-} else if(!now.sl){
-st.sl=false;
+if(mSl){ const locSl=findOnField(p, mSl.uid); if(locSl) jobs.push(playMagicCircleFx(p, locSl.idx, mSl.uid, {color:"blue", se: fireSg? "none": "sieg"})); }
 }
+if(jobs.length) await Promise.all(jobs); /* 赤・青の魔法陣を同時に発生させる */
 }
 /* ---- アーク・アレキサンダー：黄色い稲妻 ----
    アーク・アレキサンダーが召喚された時に、アークを中心に黄色い稲妻が
@@ -10441,10 +10451,13 @@ fx.layer.remove();
 async function playMagicCircleFx(p, idx, uid, opt){
 /* opt.color="red"／"blue" を指定すると、緑の代わりにその色の魔法陣になる
    （ジークムントの効果＝赤／ジークリンデの効果＝青）。opt.se="sieg" の時は
-   魔法陣SEの代わりにジークムント／ジークリンデ専用SE（playSiegCircleSe）を鳴らす */
+   魔法陣SEの代わりにジークムント／ジークリンデ専用SE（playSiegCircleSe）を鳴らす。
+   opt.se="none" の時はSEを鳴らさない（ジークムント／ジークリンデの赤・青魔法陣を
+   同時に出す時、片方だけが専用SEを鳴らし、もう片方は重ねて鳴らさないために使う） */
 const colName=(opt&&opt.color)? opt.color: null;
 await playAttackFlash(uid); /* 発動元のイラストが素早く2回フラッシュ点滅 */
 if(opt&&opt.se==="sieg") playSiegCircleSe(); /* ジークムント／ジークリンデ専用SE：魔法陣が浮かび上がるタイミングで鳴らす */
+else if(opt&&opt.se==="none"){ /* SEなし：同時発生の相方側（専用SEはもう片方が鳴らす） */ }
 else playMagicCircleSe(); /* 魔法陣専用SE：魔法陣が浮かび上がるタイミングで鳴らす */
 if(SET.anim==="off") return;
 if(fxReducedMotion()){ await playFxSimple(p, idx, "circle-simple"+(colName? " "+colName: "")); return; }
@@ -11883,6 +11896,7 @@ if(DEF[t2.def].fx==="gabriela") await playGabrielaLightFx(p, slot);
 /* 神樹の化身が【リザレクション】で召喚された時：緑の発光体が浮かび上がり、イラストがモノクロ半透明から色づいてくっきり現れる */
 if(DEF[t2.def].fx==="d-godtree") await playGodtreeSummonFx(p, slot, t2.uid);
 await onResurrectFx(p, t2);
+if(!G.over) await checkSiegAura(p); /* 【リザレクション】でジークムントとジークリンデが互いにフィールドに存在する状態になった場合、両者の色付きの魔法陣を同時に出す */
 }
 }
 if(resurrectGlow && resurrectGlow.side===p){ resurrectGlow=null; render(); }
@@ -12574,7 +12588,7 @@ const shuGlow=startMillGlow(1-p, "s1-shuten");
 await millToGrave(p, shuN);
 stopMillGlow(shuGlow); } }
 await checkKongAlone(p); /* 召喚処理の途中で他のモンスターが場を離れ（レリック・ファクターの自己帰還など）、コング単体になった場合の波動 */
-await checkSiegAura(p); /* 召喚（相方召喚や召喚時効果による墓地トップの変化を含む）でジークムント／ジークリンデの常時効果が適用され始めた場合、そのカードに色付きの魔法陣を出す */
+await checkSiegAura(p); /* 召喚（相方召喚を含む）でジークムントとジークリンデが互いにフィールドに存在する状態になった場合、両者の色付きの魔法陣を同時に出す */
 if(!G.over) await gorzarkZeroSweep(1-p); /* 相手のゴルザークの常時効果でPOWERが0になったモンスターは破壊される */
 render(); return true;
 }
@@ -12671,7 +12685,7 @@ await playLeoAbsorbFx(p, inst); /* バーニングレオが場にいる間に他
 showPowerChanges(pwSnapMana); /* 元々の数値と違うPOWERで召喚された時などにウェーブ光＋増減表示 */
 await onManaSummonFx(p, inst);
 if(!G.over) await gorzarkZeroSweep(1-p); /* 相手のゴルザークの常時効果でPOWERが0になったモンスターは破壊される */
-await checkSiegAura(p); /* マナゾーンからの召喚でジークムント／ジークリンデの常時効果が適用され始めた場合、そのカードに色付きの魔法陣を出す */
+await checkSiegAura(p); /* マナゾーンからの召喚でジークムントとジークリンデが互いにフィールドに存在する状態になった場合、両者の色付きの魔法陣を同時に出す */
 return inst;
 }
 /* 自分のマナゾーンのカードから1枚を選ぶ（プレイヤーは一覧から選択／CPUはPOWERの高いものを優先）。
@@ -13017,7 +13031,11 @@ await sentinelOnSummon(p, inst);
    連鎖し得る（ヴェノム・ハイズンと同じ扱い）。墓地からはネクロ・リバイバーと同じ
    手動配置で召喚し、onSummonFx は通さない（「手札から召喚した時」は発動しない）。
    墓地から取り除いたことで下から現れたカードの「置かれた時」墓地効果は再発動しない（従来裁定どおり）。
-   手札と墓地の両方に相方がいる場合、プレイヤーは召喚元を選ぶ。CPUは手札を温存するため墓地を優先する */
+   手札と墓地の両方に相方がいる場合、プレイヤーは召喚元を選ぶ。CPUは手札を温存するため墓地を優先する。
+   発動の合図は召喚元の2回フラッシュのみとし、色付きの魔法陣は出さない：
+   相方が到着して「互いにフィールドに存在する状態」になった時点で、常時効果の
+   赤・青の魔法陣が checkSiegAura により同時に発生する（手札経由は相方側の
+   doSummon の完了時、墓地経由は本関数の末尾の checkSiegAura で発生する） */
 async function siegPartnerSummon(p, inst){
 const pl=G.players[p], d=DEF[inst.def];
 const partnerDef = d.fx==="s1-siegmund"? "s1-sieglinde": "s1-siegmund";
@@ -13039,14 +13057,14 @@ from=(v==="grave")? "grave": "hand";
 if(from==="hand"){
 const hi=pl.hand.findIndex(c=>c.def===partnerDef); if(hi<0) return;
 fxNote(p, d.fx);
-const locSgH=findOnField(p, inst.uid); if(locSgH) await playMagicCircleFx(p, locSgH.idx, inst.uid, {color: d.fx==="s1-siegmund"? "red": "blue", se:"sieg"}); /* 固有効果の発動：2回フラッシュ→色付きの魔法陣（ジークムント＝赤／ジークリンデ＝青）が浮かび上がる＋専用SE→その後に手札から相方を召喚する */
+await playFxFlash(inst.uid); /* 固有効果の発動：2回フラッシュ→その後に手札から相方を召喚する（魔法陣は相方と並んだ時点で赤・青同時に発生させるため、ここでは単独で出さない） */
 log(d.name+"の効果：手札の『"+partnerName+"』をフィールドゾーンに召喚する。");
 await doSummon(p, hi, {extra:true, free:true});
 } else {
 const gi=pl.grave.findIndex(c=>c.def===partnerDef); if(gi<0) return;
 const slot=pl.field.indexOf(null); if(slot<0) return;
 fxNote(p, d.fx);
-const locSgG=findOnField(p, inst.uid); if(locSgG) await playMagicCircleFx(p, locSgG.idx, inst.uid, {color: d.fx==="s1-siegmund"? "red": "blue", se:"sieg"}); /* 固有効果の発動：2回フラッシュ→色付きの魔法陣（ジークムント＝赤／ジークリンデ＝青）が浮かび上がる＋専用SE→その後に墓地から相方を召喚する */
+await playFxFlash(inst.uid); /* 固有効果の発動：2回フラッシュ→その後に墓地から相方を召喚する（魔法陣は相方と並んだ時点で赤・青同時に発生させるため、ここでは単独で出さない） */
 const pwSnapSieg=snapshotPowers();
 const graveRect=captureZone("grave",p);
 const nc=pl.grave.splice(gi,1)[0];
@@ -13061,6 +13079,7 @@ playFieldSummonSe(); /* フィールドゾーン召喚時SE：着地の瞬間に
 render();
 await wait(200); lastHit={}; render();
 showPowerChanges(pwSnapSieg);
+if(!G.over) await checkSiegAura(p); /* 相方が到着して互いにフィールドに存在する状態になった：ジークムント／ジークリンデの常時効果の赤・青の魔法陣を同時に発生させる */
 if(!G.over) await gorzarkZeroSweep(1-p); /* 相手のゴルザークの常時効果でPOWERが0になったモンスターは破壊される */
 }
 }
@@ -14708,7 +14727,7 @@ async function resolveBattle(attSide, atkInst, defInst){
   clearDoomed();
   await papilioFlipBackAll(); /* 花霧の幻蝶パピリオ：この戦闘の終了時に、裏向きにしたカードを全てペラっと表に戻す */
   valkAfterBattle(attSide, atkInst, defInst);
-  /* この戦闘のダメージで墓地トップが変わり、ジークムント／ジークリンデの常時効果が適用され始めた側があれば、そのカードに色付きの魔法陣を出す */
+  /* この戦闘の結果（破壊や墓地効果による召喚など）でジークムントとジークリンデが互いにフィールドに存在する状態になった側があれば、両者の色付きの魔法陣を同時に出す（片方が場を離れた場合は適用状態のリセットもここで行う） */
   await checkSiegAura(0); await checkSiegAura(1);
   render();
 }
@@ -15284,8 +15303,9 @@ async function destroyMonster(p, inst, ctx){
   }
   /* この破壊で他のモンスターが場を離れ、その側にヴァルカンコング単体が残った瞬間なら赤い波動を放つ */
   await checkKongAlone(p);
-  /* この破壊で墓地トップが変わり（破壊された相方が墓地トップに置かれた場合を含む）、
-     ジークムント／ジークリンデの常時効果が適用され始めた側があれば、そのカードに色付きの魔法陣を出す */
+  /* この破壊（や破壊に伴う墓地効果の召喚）でジークムントとジークリンデが互いにフィールドに
+     存在する状態になった側があれば、両者の色付きの魔法陣を同時に出す
+     （片方が破壊されて並びが崩れた場合は適用状態のリセットもここで行う） */
   await checkSiegAura(graveSide); if(graveSide!==p) await checkSiegAura(p);
   /* 破壊が完了したことを返す。墓地効果で即座にフィールドへ戻った場合でも
      「破壊された」という事実は呼び出し側で必要になるため、在席ではなく成否で返す */
@@ -16399,7 +16419,7 @@ if(G.over) break;
 if(G.over){ render(); return; }
 /* ターン終了時の移動・墓地送り（リザードマン／荒神／ミノタウロス）でヴァルカンコング単体になった側があれば、ここで赤い波動を放つ */
 await checkKongAlone(0); await checkKongAlone(1);
-/* ターン終了時の移動・墓地送り・手札上限の破棄でジークムント／ジークリンデの常時効果が適用され始めた側があれば、ここで色付きの魔法陣を出す */
+/* ターン終了時の移動・墓地送り等でジークムントとジークリンデが互いにフィールドに存在する状態になった側があれば、ここで両者の色付きの魔法陣を同時に出す */
 await checkSiegAura(0); await checkSiegAura(1);
 /* end of turn cleanup */
 [0,1].forEach(s=>{ const q=G.players[s]; q.tempAdd={}; q.tempZero={}; q.tempSet={}; q.azulDebuff=0; q.kennyWeak=0; q.field.forEach(m=>{ if(m){ m.leoPower=null; if(m.elitePlus && s===p && (G.turnsTaken||0)>(m.eliteSummonTurns||0)){ m.elitePlus=0; } /* エイリアン・エリートの＋2は「次の自分のターン終了時まで」：終了プレイヤー本人の場のカードについて、召喚ターンより後のターン終了時にだけ消す */ if(m.nojeDecoy) m.nojeDecoy=false; /* 疾風のノジェのデコイはターン終了時まで：ここで消す */ if(m.ogrioMinus){ m.ogrioMinus=0; m.ogrioPlus=0; } /* 特攻のオグリオ：－2が付いていたターン（＝発動した次の相手ターン）の終了時に、＋1も消えて元々のPOWER値に戻る。－2が付いていないターンでは＋1と予約は消さない */ }}); q.leoLock=false; q.bonusSummons=0; q.noAttackTurn=false; q.godtreeUsed=false; q.sourceUsed=false; q.weaselUsed=false; q.valterUsed=false; q.skullUsed=false; q.arkUsed=false; q.tempFoeWeak=0; q.warlockUsed=false; q.cyclopsUsed=false; q.graveSwapUsed={}; q.summonFxUsed={};});
@@ -17690,9 +17710,13 @@ function lsGetCustom(){ try{ return localStorage.getItem(CUSTOM_DECK_KEY); }catc
 function lsSetCustom(v){ try{ localStorage.setItem(CUSTOM_DECK_KEY, v); }catch(e){} }
 function loadCustomDeck(){
 customCounts={};
+let siegPairTrimmed=false; /* ジークムント／ジークリンデのRANK3化に伴う自動削減が行われたか */
 const raw=lsGetCustom();
-if(raw){ try{ const obj=JSON.parse(raw); if(obj&&typeof obj==="object"){ for(const id in obj){ if(DEF[id]) customCounts[id]=Math.max(0, Math.min(3, parseInt(obj[id],10)||0)); } } }catch(e){} }
-clampCustomCounts();
+if(raw){ try{ const obj=JSON.parse(raw); if(obj&&typeof obj==="object"){ for(const id in obj){ if(DEF[id]){ const parsed=Math.max(0, Math.min(3, parseInt(obj[id],10)||0)); if((id==="s1-siegmund"||id==="s1-sieglinde")&&parsed>1) siegPairTrimmed=true; customCounts[id]=parsed; } } } }catch(e){} }
+clampCustomCounts(); /* RANK3のジークムント／ジークリンデは customCardCap で各1枚までに丸められる */
+/* 既にオリジナルデッキへ投入済みのデータは、読み込み時にジークムント／ジークリンデを
+   各1枚へ自動で減らし、減らした内容をそのまま保存し直す（次回以降も1枚のままにする） */
+if(siegPairTrimmed){ const outTrim={}; for(const id in customCounts){ if(customCounts[id]>0) outTrim[id]=customCounts[id]; } lsSetCustom(JSON.stringify(outTrim)); }
 }
 /* 1種あたりの投入上限：通常は3枚まで、RANK3のカードは各1枚まで */
 function customCardCap(c){ return c&&c.rank===3? 1 : 3; }
@@ -17939,13 +17963,18 @@ function lsGetSlots(){ try{ return localStorage.getItem(DECK_SLOTS_KEY); }catch(
 function lsSetSlots(v){ try{ localStorage.setItem(DECK_SLOTS_KEY, v); }catch(e){} }
 function loadDeckSlots(){
 deckSlots=[];
+let siegPairTrimmedSlots=false; /* ジークムント／ジークリンデのRANK3化に伴う自動削減が行われたか */
 for(let i=0;i<5;i++) deckSlots.push({name:"スロット"+(i+1), counts:null, field:null});
 const raw=lsGetSlots();
 if(raw){ try{ const arr=JSON.parse(raw); if(Array.isArray(arr)){ for(let i=0;i<5;i++){ const s=arr[i]; if(!s||typeof s!=="object") continue;
 if(typeof s.name==="string"&&s.name) deckSlots[i].name=s.name;
-if(s.counts&&typeof s.counts==="object"){ const cn={}; for(const id in s.counts){ if(DEF[id]) cn[id]=Math.max(0, Math.min(customCardCap(DEF[id]), parseInt(s.counts[id],10)||0)); } deckSlots[i].counts=cn; }
+if(s.counts&&typeof s.counts==="object"){ const cn={}; for(const id in s.counts){ if(DEF[id]){ const parsedSlot=parseInt(s.counts[id],10)||0; if((id==="s1-siegmund"||id==="s1-sieglinde")&&parsedSlot>1) siegPairTrimmedSlots=true; cn[id]=Math.max(0, Math.min(customCardCap(DEF[id]), parsedSlot)); } } deckSlots[i].counts=cn; }
 if(typeof s.field==="string"&&s.field) deckSlots[i].field=s.field; /* 一緒に保存されたフィールドデザインID（IDの有効性はロード時に判定する） */
 } } }catch(e){} }
+/* 既にスロットへ保存済みのデータは、読み込み時にジークムント／ジークリンデを
+   各1枚へ自動で減らし（customCardCap のRANK3制限で丸め済み）、減らした内容を
+   そのまま保存し直す（次回以降も1枚のままにする） */
+if(siegPairTrimmedSlots) saveDeckSlots();
 }
 function saveDeckSlots(){ lsSetSlots(JSON.stringify(deckSlots)); }
 function slotTotal(slot){ if(!slot||!slot.counts) return 0; let t=0; for(const id in slot.counts) t+=slot.counts[id]||0; return t; }
