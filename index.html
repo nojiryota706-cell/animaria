@@ -2063,6 +2063,10 @@ animation:manaWordBlink 2.8s ease-in-out infinite;}
 @keyframes manaWordBlink{0%,100%{opacity:1;}50%{opacity:.42;}}
 .no-anim .dm-art .mana-word{animation:none;}
 @media (prefers-reduced-motion: reduce){.dm-art .mana-word{animation:none;}}
+/* 相手の裏側（セット）カードの詳細：イラストは黒塗りに白文字の大きな「？」だけを見せる。
+   サイズは通常のイラスト枠（120×160px）とそろえ、レイアウトが崩れないようにする */
+.dm-art-hidden{width:120px; height:160px; align-self:flex-start; flex:none; border-radius:9px; border:1px solid var(--line); background:#000; display:flex; align-items:center; justify-content:center;}
+.dm-art-hidden span{color:#fff; font-size:64px; font-weight:900; line-height:1;}
 .dm-info{flex:1; min-width:0;}
 .dm-info .d-meta{color:var(--gold2); font-size:13px; font-weight:700;}
 .dm-info .d-txt{font-size:12.5px; color:var(--ink); margin-top:5px; line-height:1.6;}
@@ -7109,11 +7113,16 @@ else if(detailState.onField){ f=findOnField(detailState.side, detailState.uid); 
 else { inst=G.players[detailState.side].hand.find(c=>c.uid===detailState.uid); if(!inst){ closeDetailSilent(); return; } }
 const d=DEF[inst.def];
 const side=detailState.side, onField=detailState.onField;
+/* 相手の裏側（セット）カードの詳細は中身を一切明かさない：イラストは黒塗りの「？」、
+   カード名・RANK・POWER・固有効果・墓地効果は全て「？」表記にする。
+   表側になって初めて（inst.setDown が外れて）通常表示へ切り替わる。
+   自分の裏側カードは盤面でも名前が見えているため、従来通り全て表示する */
+const maskedDetail = !!(onField && side===1 && inst.setDown);
 /* 詳細を開いたままでも、効果が発動した瞬間に現在POWERと内訳へ即時反映する（renderのたびに再計算） */
 const curPower=onField? effPower(side, inst): null;
 const brk=onField? powerBreakdown(side, inst): null;
 let modLine="";
-if(onField){
+if(onField && !maskedDetail){
 const gmM=graveMods(side), gmO=graveMods(1-side);
 const immW = d.fx==="leopard" || oppFxImmune(side, inst);
 const pp=[];
@@ -7127,7 +7136,9 @@ if(pp.length) modLine='<div class="d-txt"><span class="lbl">墓地トップ修�
 const btns=detailButtons(side, inst, onField);
 /* マナゾーンから開いた詳細だけ、イラストを暗くして緑色に発光する「Mana」を重ねる。
    イラスト部分（dm-zoomable）をタップすると、イラストのみを画面いっぱいに拡大表示する */
-const artHtml = detailState.fromMana
+const artHtml = maskedDetail
+? '<div class="dm-art-hidden"><span>？</span></div>' /* 裏側カード：黒塗りに白文字の「？」のみ。拡大表示（dm-zoomable）も付けない */
+: detailState.fromMana
 ? '<div class="dm-art dm-zoomable"><img src="assets/'+d.id+'.jpg" alt="'+esc(d.name)+'"><span class="mana-word">Mana</span></div>'
 : '<img class="dm-zoomable" src="assets/'+d.id+'.jpg" alt="'+esc(d.name)+'">';
 /* 操作ボタン（召喚／攻撃／効果）はパネル最下部ではなく、カードイラストの下の
@@ -7138,14 +7149,14 @@ const artHtml = detailState.fromMana
    イラストの真下に表示され、説明文が長くてもスクロールせずに押せる */
 const closeBtnHtml=detailState.closeBtn? '<button type="button" data-dclose="1">閉じる</button>':"";
 const btnsHtml=(btns.length||closeBtnHtml)? '<div class="dm-btns">'+btns.map((b,i)=>'<button type="button" class="'+(b.cls||"")+'" data-dbtn="'+i+'"'+(b.disabled?" disabled":"")+'>'+esc(b.label)+'</button>').join("")+closeBtnHtml+'</div>':"";
-panel.innerHTML='<div class="dm-head"><div class="d-name">'+esc(d.name)+(isStacked(inst)? '<span class="d-stack">＋'+inst.under.length+'枚</span>':"")+'</div></div>'
+panel.innerHTML='<div class="dm-head"><div class="d-name">'+(maskedDetail? "？？？": esc(d.name)+(isStacked(inst)? '<span class="d-stack">＋'+inst.under.length+'枚</span>':""))+'</div></div>'
 +'<div class="dm-body"><div class="dm-left">'+artHtml+btnsHtml+'</div>'
-+'<div class="dm-info"><div class="d-meta">RANK '+d.rank+'／POWER '+d.power+(onField?(' → 現在 '+curPower):'')+'</div>'
++'<div class="dm-info"><div class="d-meta">'+(maskedDetail? "RANK ？／POWER ？": "RANK "+d.rank+"／POWER "+d.power+(onField?(' → 現在 '+curPower):''))+'</div>'
 +modLine
-+'<div class="d-txt d-txt-fx"><span class="lbl">固有効果：</span>'+fxNameHtml(d.txt)+'</div>'
-+'<div class="d-txt"><span class="lbl">墓地効果：</span>'+fxNameHtml(d.gtxt)+'</div>'
-+(d.designer?'<div class="d-designer">デザイナー：'+esc(d.designer)+'</div>':"") /* デザイナー欄：カードデータに値があるカードだけ、墓地効果欄の下に小さく表示する */
-+(brk?'<div class="d-txt"><span class="lbl">POWER内訳：</span>'+esc(brk)+'</div>':"")
++'<div class="d-txt d-txt-fx"><span class="lbl">固有効果：</span>'+(maskedDetail? "？？？": fxNameHtml(d.txt))+'</div>'
++'<div class="d-txt"><span class="lbl">墓地効果：</span>'+(maskedDetail? "？？？": fxNameHtml(d.gtxt))+'</div>'
++((!maskedDetail && d.designer)?'<div class="d-designer">デザイナー：'+esc(d.designer)+'</div>':"") /* デザイナー欄：カードデータに値があるカードだけ、墓地効果欄の下に小さく表示する。裏側カードでは伏せる */
++((!maskedDetail && brk)?'<div class="d-txt"><span class="lbl">POWER内訳：</span>'+esc(brk)+'</div>':"")
 +'</div></div>';
 panel.querySelectorAll("[data-dbtn]").forEach(el=>{ el.onclick=()=>{ const b=btns[+el.dataset.dbtn]; if(b&&b.fn&&!b.disabled){ playSe("decide"); b.fn(); } };});
 panel.querySelectorAll("[data-dclose]").forEach(el=>{ el.onclick=e=>{ e.stopPropagation(); closeDetail(); };}); /* イラスト下の「閉じる」ボタン：ここから詳細を閉じる */
@@ -12516,7 +12527,7 @@ pl.hand.splice(handIdx,1);
    手札からの召喚ではコストで自場のモンスター全てを墓地へ送るため中央は必ず空く。
    明示指定（opts.slot）が無い限り、中央が空いていれば中央を最優先する */
 const slot=(opts.slot!=null && !pl.field[opts.slot])? opts.slot : (d.fx==="s1-god" && !pl.field[1])? 1 : pl.field.indexOf(null); pl.field[slot]=inst;
-if(opts.setDown && isSetDownCapable(inst)){ inst.setDown=true; log((p===0?"あなた":"CPU")+"はカードを裏側にして召喚した。"); } else inst.setDown=false;
+if(opts.setDown && isSetDownCapable(inst)){ inst.setDown=true; } else inst.setDown=false; /* 裏側召喚のログは下の共通召喚ログ側で「？？？を召喚した。」に伏せる（二重に出さない） */
 inst.ogrioPlus=0; inst.ogrioMinus=0; inst.ogrioPending=false; inst.gorzarkAura=false; /* 特攻のオグリオ：新たに場へ出た個体は＋1の累積・－2・発動予約を持たない状態から始める。ゴルザークの－2（常時効果）も場へ出た時点では持たない */
 if(d.fx==="s1-hydra") inst.hydraDoom=true; /* デッドリー・ヒュドラ：手札から召喚したターン終了時に破壊される（endTurn で処理する。doSummon は手札からの召喚専用のため、効果による手札からの追加召喚でも同様に付く） */
 /* 召喚されるカードは、手札からフィールドゾーンの枠へ飛ぶ移動が終わるまで
@@ -12524,7 +12535,9 @@ if(d.fx==="s1-hydra") inst.hydraDoom=true; /* デッドリー・ヒュドラ：�
 flyHiddenUids.add(inst.uid);
 if(opts.noAttack) pl.cantAttack[inst.uid]=true;
 if(!opts.extra){ if(pl.summoned) pl.bonusSummons=Math.max(0,(pl.bonusSummons||0)-1); else pl.summoned=true; }
-log((p===0?"あなた":"CPU")+"は"+d.name+"（POWER "+d.power+"）を召喚した。");
+/* 裏側（セット）で召喚した時は、カード名もPOWERも伏せて「？？？を召喚した。」とだけ記録する（表になるまで中身を明かさない） */
+if(inst.setDown) log((p===0?"あなた":"CPU")+"は？？？を召喚した。");
+else log((p===0?"あなた":"CPU")+"は"+d.name+"（POWER "+d.power+"）を召喚した。");
 if(d.fx!=="s1-god") sfx("summon"); /* 創造神アニマリア召喚時は、召喚時の共通SE（ガチャ音）を鳴らさない */
 lastHit={}; lastHit[inst.uid]="pop"; render();
 /* 創造神アニマリアは移動演出（flyZone）を行わない：手札で白く光って消えたカードが、
