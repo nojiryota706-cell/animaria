@@ -10505,10 +10505,18 @@ async function playMagicCircleFx(p, idx, uid, opt){
    （ジークムントの効果＝赤／ジークリンデの効果＝青）。opt.se="sieg" の時は
    魔法陣SEの代わりにジークムント／ジークリンデ専用SE（playSiegCircleSe）を鳴らす。
    opt.se="none" の時はSEを鳴らさない（ジークムント／ジークリンデの赤・青魔法陣を
-   同時に出す時、片方だけが専用SEを鳴らし、もう片方は重ねて鳴らさないために使う） */
+   同時に出す時、片方だけが専用SEを鳴らし、もう片方は重ねて鳴らさないために使う）。
+   opt.se="powerup" の時は魔法陣SEの代わりにPOWER上昇ウェーブSE
+   （playPowerWaveSe(true)＝コアラキッドがPOWERを上げる時に addPowerFloat 経由で
+   鳴る音と同じ powerup 音源）を、opt.se="powerdown" の時はPOWER下降ウェーブSE
+   （playPowerWaveSe(false)＝若芽の霊鶴が相手のPOWERを下げる時に addPowerFloat
+   経由で鳴る音と同じ powerdown 音源）を、魔法陣が浮かび上がるタイミングで鳴らす
+   （重なっているプラス／マイナス・ドライバの戦闘時効果で使う） */
 const colName=(opt&&opt.color)? opt.color: null;
 await playAttackFlash(uid); /* 発動元のイラストが素早く2回フラッシュ点滅 */
 if(opt&&opt.se==="sieg") playSiegCircleSe(); /* ジークムント／ジークリンデ専用SE：魔法陣が浮かび上がるタイミングで鳴らす */
+else if(opt&&opt.se==="powerup") playPowerWaveSe(true); /* コアラキッドのPOWER上昇時と同じ上昇ウェーブSE：魔法陣が浮かび上がるタイミングで鳴らす */
+else if(opt&&opt.se==="powerdown") playPowerWaveSe(false); /* 若芽の霊鶴のPOWER下降時と同じ下降ウェーブSE：魔法陣が浮かび上がるタイミングで鳴らす */
 else if(opt&&opt.se==="none"){ /* SEなし：同時発生の相方側（専用SEはもう片方が鳴らす） */ }
 else playMagicCircleSe(); /* 魔法陣専用SE：魔法陣が浮かび上がるタイミングで鳴らす */
 if(SET.anim==="off") return;
@@ -14641,7 +14649,7 @@ async function resolveBattle(attSide, atkInst, defInst){
   if(!rev && reverseActive() && (animariaIgnoresReverse(attSide, atkInst) || animariaIgnoresReverse(defSide, defInst))){
     log("創造神アニマリアは相手カードの効果を受けないため、この戦闘は【リバース・バトル】の影響を受けず、通常の判定になる。");
   }
-  /* ドライバの戦闘時効果（effPower の battleCtx で適用済み。ここは記録と表示のみ）：
+  /* ドライバの戦闘時効果（effPower の battleCtx で適用済み。ここは記録と表示と発動演出）：
      重なっているプラス・ドライバは相手カードとの戦闘時POWER＋2、重なっている
      マイナス・ドライバは戦闘相手のPOWERを－2する。重なっているボックス・ドライバの
      ＋2×重なり枚数は常時効果のため effPower 側で常に適用済み。
@@ -14657,6 +14665,29 @@ async function resolveBattle(attSide, atkInst, defInst){
   if(stackedDriver(atkInst) || stackedDriver(defInst)){
     if(aPw!==effPower(attSide, atkInst)) setBattlePwOverride(atkInst.uid, aPw);
     if(dPw!==effPower(defSide, defInst)) setBattlePwOverride(defInst.uid, dPw);
+  }
+  /* ドライバの戦闘時効果の発動演出（POWER比較のこの時点でのみ出す。ダイレクト
+     アタック時は戦闘相手がいないため発動せず、ここへは来ない）：
+     ・下にカードが重なっているプラス・ドライバが戦闘する時は、そのプラス・
+       ドライバ自身にジークムントと同じ赤い魔法陣（playMagicCircleFx の
+       color:"red"）を浮かび上がらせ、SEはコアラキッドがPOWERを上げる時と
+       同じ上昇ウェーブSE（powerup）を魔法陣のタイミングで鳴らす
+     ・下にカードが重なっているマイナス・ドライバが戦闘する時は、そのマイナス・
+       ドライバ自身にジークリンデと同じ青い魔法陣（color:"blue"）を浮かび
+       上がらせ、SEは若芽の霊鶴が相手のPOWERを下げる時と同じ下降ウェーブSE
+       （powerdown）を魔法陣のタイミングで鳴らす
+     攻撃側・防御側のどちらがドライバでも同じ。両方が同時に発動する戦闘
+     （プラス同士／マイナス同士／プラス対マイナス）では、ジークムントと
+     ジークリンデの同時発生と同じく魔法陣を同時に発生させて終わるまで待つ
+     （同方向のウェーブSEは playPowerWaveSe 側の間引きで1回だけ鳴る）。
+     数値・勝敗・裁定は従来通り effPower 側で適用済みで、ここは演出のみ */
+  {
+    const drvJobs=[];
+    if(isStacked(atkInst) && DEF[atkInst.def].fx==="s1-plusdrv"){ const locDrv=findOnField(attSide, atkInst.uid); if(locDrv) drvJobs.push(playMagicCircleFx(attSide, locDrv.idx, atkInst.uid, {color:"red", se:"powerup"})); }
+    if(isStacked(defInst) && DEF[defInst.def].fx==="s1-plusdrv"){ const locDrv=findOnField(defSide, defInst.uid); if(locDrv) drvJobs.push(playMagicCircleFx(defSide, locDrv.idx, defInst.uid, {color:"red", se:"powerup"})); }
+    if(isStacked(atkInst) && DEF[atkInst.def].fx==="s1-minusdrv"){ const locDrv=findOnField(attSide, atkInst.uid); if(locDrv) drvJobs.push(playMagicCircleFx(attSide, locDrv.idx, atkInst.uid, {color:"blue", se:"powerdown"})); }
+    if(isStacked(defInst) && DEF[defInst.def].fx==="s1-minusdrv"){ const locDrv=findOnField(defSide, defInst.uid); if(locDrv) drvJobs.push(playMagicCircleFx(defSide, locDrv.idx, defInst.uid, {color:"blue", se:"powerdown"})); }
+    if(drvJobs.length){ render(); await Promise.all(drvJobs); /* 赤／青の魔法陣を同時に発生させる */ }
   }
   let loserSide=null, loserInst=null, winnerInst=null, diff=0;
   if(aPw===dPw){
