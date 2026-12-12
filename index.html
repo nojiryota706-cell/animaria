@@ -1961,35 +1961,49 @@ animation:deckLossFloat 1.65s ease-out forwards;}
 @keyframes popin{from{transform:scale(.6); opacity:0}to{transform:scale(1); opacity:1}}
 .slot.pop{animation:popin.3s ease;}
 .no-anim.slot.hit,.no-anim.slot.pop{animation:none;}
-/* ---- 処理通知（手前に出てスッとフェードアウトする別ウィンドウ） ---- */
-#notice{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:77; display:flex; align-items:flex-start; justify-content:center; padding:12px 18px 18px; pointer-events:none; opacity:0; transition:opacity .38s ease;}
-/* 「CPUが考えています」表示時だけ、他の全ての解説系ウィンドウ（カード詳細74／墓地一覧・
-   ログ66／対決65／CPU効果解説44／各種モーダル76等）より下のレイヤーに置き、
+/* ---- 処理通知（解説ウィンドウ：スッとフェードアウトする別ウィンドウ） ----
+   対戦中はパネルの中心を、相手のマナゾーン（#cpuSub）とフィールドゾーン
+   （#cpuField）の中間あたりに置く。実際の座標は positionNoticePanel が
+   盤面の実測位置から top へ設定し、translateY(-50%) で中心を合わせる。
+   レイヤーはカードの移動演出・各種エフェクト（最大76）やターンバナー（78）
+   より上、墓地一覧／カード詳細（80）より下の79。ウィンドウ全体（パネル含む）は
+   タップを透過し、下のカードを操作できる */
+#notice{position:fixed; inset:0; z-index:79; pointer-events:none; opacity:0; transition:opacity .38s ease;}
+/* 「CPUが考えています」表示時だけ、他の全ての解説系ウィンドウ（カード詳細80／墓地一覧80・
+   ログ66／対決65／相手効果解説79／各種モーダル82等）より下のレイヤーに置き、
    同時表示でも他のウィンドウを覆わないようにする */
 #notice.cpu-thinking{z-index:30;}
 #notice.on{opacity:1;}
-#notice .nt-panel{width:min(400px,92vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 30px); overflow-y:auto; background:rgba(16,27,56,.62); border:1.5px solid var(--gold); border-radius:14px; padding:16px 18px 14px; text-align:center; box-shadow:0 16px 44px rgba(0,0,0,.7); transform:scale(.96); transition:transform .3s ease; backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);}
-#notice.on .nt-panel{transform:scale(1);}
+#notice .nt-panel{position:absolute; left:50%; top:calc(var(--screen-top-inset) + 12px); width:min(400px,92vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 30px); overflow-y:auto; pointer-events:none; background:rgba(16,27,56,.62); border:1.5px solid var(--gold); border-radius:14px; padding:16px 18px 14px; text-align:center; box-shadow:0 16px 44px rgba(0,0,0,.7); transform:translate(-50%,0) scale(.96); transition:transform .3s ease; backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);}
+#notice.on .nt-panel{transform:translate(-50%,0) scale(1);}
+/* 対戦中（nt-anchored）：top に相手のマナゾーンとフィールドゾーンの中間の
+   座標が入り、パネルの中心がその座標に合う */
+#notice.nt-anchored .nt-panel{transform:translate(-50%,-50%) scale(.96);}
+#notice.nt-anchored.on .nt-panel{transform:translate(-50%,-50%) scale(1);}
 #notice .nt-msg{font-weight:800; font-size:17px; color:var(--gold2); line-height:1.45;}
 #notice .nt-msg:empty{display:none;}
 #notice .nt-sub{color:var(--ink); font-size:12.5px; line-height:1.6; margin-top:5px;}
 #notice .nt-sub:empty{display:none;}
-/* 解説ウィンドウの表示位置は「今操作しているカードがある盤面の反対側」に統一する。
-   自分の盤面のカードをタップで操作している時は相手の盤面上（画面上部）に、
-   相手の盤面のカードをタップで操作している時は自分の盤面上（画面下部）に表示し、
-   操作中のカードやその周辺を解説で覆わないようにする。
-   下部表示はnt-lowクラスで切り替え、detail-open／cost-openクラスは互換のため保持する */
-#notice.detail-open{align-items:flex-start; padding:12px 18px 18px;}
-#notice.cost-open{align-items:flex-start; padding:12px 18px 18px;}
-#notice.nt-low{align-items:flex-end; padding:18px 18px 12px;}
+/* 解説ウィンドウの表示位置は対戦中は常に「相手のマナゾーンとフィールドゾーンの
+   中間」で固定する（操作中のカードの側では切り替えない）。nt-low／detail-open／
+   cost-openクラスは既存コードとの互換のため残すが、位置には影響しない */
+#notice.detail-open,#notice.cost-open,#notice.nt-low{}
 /* ---- CPU効果の解説ウィンドウ ----
-   CPU（相手）の固有効果が実際に発動・使用された時にだけ、CPUの手札付近
-   （対戦ステージ上部）へ半透明で表示する。プレイヤー自身の効果では表示しない。
-   pointer-events:none のため操作は妨げず、表示はキューで順番に出し、
-   1件あたり短時間で消えるため効果処理の流れも大きく止めない */
-#fxNote{position:absolute; left:50%; top:24px; transform:translateX(-50%); z-index:44; width:min(430px,94%); pointer-events:none; opacity:0; transition:opacity .25s ease;}
+   CPU（相手）の固有効果が実際に発動・使用された時にだけ、自分フィールドと
+   相手フィールドの間あたり（両フィールドの境界を中心）へ半透明で表示する。
+   実際の座標は positionFxNote が盤面の実測位置から left／top／width へ設定する。
+   プレイヤー自身の効果では表示しない。レイヤーは解説ウィンドウと同じ79で、
+   カードの移動演出・各種エフェクト（最大76）やターンバナー（78）より上、
+   墓地一覧／カード詳細（80）より下。#game は container-type でスタッキング
+   コンテキストを作るため、この要素は #game の外（body直下）に置く。対戦画面
+   以外では body.in-battle が付かないため表示されない。
+   ウィンドウ全体（パネル含む）はタップを透過し、下のカードを操作できる。
+   表示はキューで順番に出し、1件あたり短時間で消えるため効果処理の
+   流れも大きく止めない */
+#fxNote{position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:79; width:min(430px,94vw); pointer-events:none; opacity:0; transition:opacity .25s ease;}
 #fxNote.on{opacity:1;}
-#fxNote .fxn-panel{background:rgba(10,18,42,.78); border:1.5px solid rgba(217,180,91,.85); border-radius:12px; padding:8px 14px; text-align:center; font-size:13.5px; font-weight:800; line-height:1.5; color:#ffe9a8; box-shadow:0 10px 30px rgba(0,0,0,.55); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);}
+body:not(.in-battle) #fxNote.on{opacity:0;}
+#fxNote .fxn-panel{pointer-events:none; background:rgba(10,18,42,.78); border:1.5px solid rgba(217,180,91,.85); border-radius:12px; padding:8px 14px; text-align:center; font-size:13.5px; font-weight:800; line-height:1.5; color:#ffe9a8; box-shadow:0 10px 30px rgba(0,0,0,.55); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);}
 /* ---- 盤面タップ操作中だけ出る細い案内バー（ステージ中央に重ねて表示） ---- */
 #modeBar{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:40; display:none; align-items:center; gap:8px; max-width:94%;
 background:rgba(10,18,40,.95); border:1.5px solid var(--gold); border-radius:999px; padding:6px 8px 6px 14px; box-shadow:0 10px 30px rgba(0,0,0,.65);}
@@ -2005,8 +2019,10 @@ background:rgba(10,18,40,.95); border:1.5px solid var(--gold); border-radius:999
 /* カード詳細はどの種類（手札／マナ／フィールド／墓地リスト）でも背景を透過させ、
    パネル以外の部分はタップを通す。枠外のどこをタッチしても詳細が閉じ、
    マナゾーン・手札・墓地をタップした場合はそれぞれの詳細へ切り替わる
-   （閉じる／切り替えの判定は onTap と document のクリック監視が担う） */
-#detailModal{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:74; background:transparent; pointer-events:none; display:none; align-items:center; justify-content:center; padding:14px;}
+   （閉じる／切り替えの判定は onTap と document のクリック監視が担う）。
+   レイヤーは解説ウィンドウ（79）より上、イラスト拡大（81）／選択モーダル（82）
+   より下の80（墓地一覧も80だが、DOM順でカード詳細が前面になる） */
+#detailModal{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:80; background:transparent; pointer-events:none; display:none; align-items:center; justify-content:center; padding:14px;}
 #detailModal.on{display:flex;}
 #detailModal .dm-panel{pointer-events:auto;}
 /* 手札カードの詳細表示中は手札欄を暗転させず、モーダルの余白部分はタップを通す。
@@ -2086,11 +2102,12 @@ animation:manaWordBlink 2.8s ease-in-out infinite;}
 /* ---- カード詳細のイラスト拡大表示 ----
    詳細画面のイラストをタップすると、イラストだけを画面いっぱいに拡大表示する。
    拡大中は詳細パネルやボタン類を一切重ねず、イラストのみを見せる。
+   レイヤーはカード詳細（80）より上の81。
    どこをタップしても拡大を閉じて詳細画面に戻る（閉じる判定は #artZoom のクリック監視が担う）。
    開く時は素早くズームイン、閉じる時は素早くズームアウトする。
    演出オフ（.no-anim）／モーション軽減の時はアニメーションなしで瞬時に切り替える */
 .dm-zoomable{cursor:pointer;}
-#artZoom{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:80; background:rgba(2,4,10,.97); display:none; align-items:center; justify-content:center;}
+#artZoom{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:81; background:rgba(2,4,10,.97); display:none; align-items:center; justify-content:center;}
 #artZoom.on{display:flex;}
 #artZoom img{width:100%; height:100%; object-fit:contain; display:block; animation:artZoomIn .22s ease-out;}
 #artZoom.closing img{animation:artZoomOut .18s ease-in forwards;}
@@ -2172,6 +2189,23 @@ font-family:"Cinzel",serif; font-weight:800; font-size:9.5px; letter-spacing:.08
 /* 墓地一覧のイラストは横長（4:3）＋上寄せ（top）切り抜き（3:4統一前の仕様に戻す） */
 .grave-item img{width:100%; aspect-ratio:4/3; object-fit:cover; object-position:top; border-radius:6px; display:block;}
 .grave-item.is-top{border-color:var(--gold);}
+/* 墓地一覧は対戦画面の上に重ねる半透明オーバーレイにする（対戦画面は
+   隠さずに表示し続けるため、背景を通して対戦の進行が見える）。
+   レイヤーはカードの移動演出・各種エフェクト（最大76）と解説ウィンドウ（79）
+   より上、カード詳細（同じ80だがDOM順で前面）／選択モーダル（82）より下の80。
+   移動演出やエフェクト、解説ウィンドウは半透明背景を通して見えるため、
+   裏で何が起こっているか追いやすい。
+   一覧自体はこの要素の中でスクロールし、対戦画面側はスクロールしない */
+#graveview{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:80;
+overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+background:rgba(4,7,16,.55); border-left:1px solid rgba(217,180,91,.35); border-right:1px solid rgba(217,180,91,.35);
+padding:14px 14px calc(44px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+text-shadow:0 1px 3px rgba(0,0,0,.9), 0 0 8px rgba(0,0,0,.7);}
+/* 一覧の項目も少し透かして、項目の間や余白から対戦画面が見えるようにする
+   （文字とイラストの可読性は保つ） */
+#graveview .grave-item{background:rgba(13,23,48,.84);}
+/* 「対戦に戻る」は一覧をスクロールしても常に見える位置に留める */
+#graveBack{position:sticky; top:0; z-index:2;}
 /* デッキ詳細（#deckview）のカード一覧：同じ行の項目はグリッドで最も高い項目に
    高さが揃うが、ボタン要素は余った高さぶん内容が縦中央に寄り、文字数の少ない
    カードだけイラストの上に隙間が空いて見える。縦フレックス＋上寄せにして、
@@ -2294,13 +2328,18 @@ color:var(--ink); padding:9px 16px; border-radius:999px; font-size:13px; z-index
 box-shadow:0 10px 28px rgba(0,0,0,.65), 0 0 0 1px rgba(0,0,0,.4); will-change:transform,opacity;}
 .fly-card img{width:100%; height:100%; object-fit:cover; object-position:center; display:block;}
 .fly-card.back{border-color:#41588f;}
-/* 墓地の底へカードが送られる間だけ、墓地スロットの表示をfly-card（z-index:70）より
-   前面の固定レイヤーへ複製し、飛来したカードが墓地トップのカードイラストの下へ
-   滑り込むように見せる（墓地トップへ置かれる通常の移動と視覚的に区別するため）。
+/* 墓地の底へカードが送られる間だけ、墓地スロットの表示を固定レイヤーへ複製し、
+   飛来したカードが墓地トップのカードイラストの下へ滑り込むように見せる
+   （墓地トップへ置かれる通常の移動と視覚的に区別するため）。
    #gameはcontainer-typeでスタッキングコンテキストを作るため、盤面内スロットの
    z-indexではbody直下のfly-cardより前面に出せない。よってスロット自体ではなく
-   その複製を前面レイヤーに置く方式にする */
-.slot.grave-top-clone{position:fixed; z-index:72; pointer-events:none; margin:0;}
+   その複製を前面レイヤーに置く方式にする。
+   レイヤーは解説ウィンドウの最下層（「CPUが考えています」表示時の#notice：
+   z-index:30）より下に置くため、この移動のfly-cardだけを28、墓地トップの
+   複製を29とし、飛来カードが複製の下へ潜る前後関係は保ったまま、どちらも
+   解説ウィンドウ（通常時79／相手効果解説79／CPU考え中30）を覆わないようにする */
+.fly-card.under-grave{z-index:28;}
+.slot.grave-top-clone{position:fixed; z-index:29; pointer-events:none; margin:0;}
 /* ---- ドロー演出（プレイヤー）：デッキから1枚めくれて画面中央にアップ表示され、
    その後小さくなりながら手札へ収まる。中央表示ではカードイラストのみを表示する ---- */
 .draw-fly{position:fixed; z-index:73; pointer-events:none; perspective:900px; will-change:transform,opacity;}
@@ -2353,7 +2392,9 @@ text-shadow:0 0 26px rgba(217,180,91,.55), 0 3px 0 #6b5316, 0 6px 22px rgba(0,0,
 @keyframes bannerSlide{0%{opacity:0; transform:translateX(72vw);}13%{opacity:1; transform:translateX(0);}55%{opacity:1; transform:translateX(0);}77%{opacity:0; transform:translateX(-72vw);}100%{opacity:0; transform:translateX(-72vw);}}
 @media (prefers-reduced-motion: reduce){#turnBanner.show .tb-text{animation-duration:.5s;}}
 /* ---- effect prompt modal (効果発動の確認ウィンドウ) ---- */
-#promptModal{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:76; background:rgba(4,7,16,.84); display:none; align-items:center; justify-content:center; padding:16px;}
+/* レイヤーは墓地一覧／カード詳細（80）より上の82。墓地一覧を開いている間に
+   選択が必要になっても、選択ウィンドウが前面に出て操作できる */
+#promptModal{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:82; background:rgba(4,7,16,.84); display:none; align-items:center; justify-content:center; padding:16px;}
 #promptModal.on{display:flex;}
 .pm-panel{width:min(480px,94vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 32px); background:var(--panel); border:2px solid var(--gold); border-radius:16px;
 padding:24px 20px 20px; display:flex; flex-direction:column; box-shadow:0 18px 54px rgba(0,0,0,.7); animation:pmIn .22s ease;}
@@ -2694,7 +2735,6 @@ background:linear-gradient(180deg, rgba(8,13,26,.50), rgba(8,13,26,.60));}
 <span class="turn-info" id="turnInfo">―</span>
 <span class="phase-info" id="phaseInfo"></span>
 </div>
-<div id="fxNote" aria-live="polite"><div class="fxn-panel" id="fxNoteText"></div></div>
 <div id="fieldArea">
 <div class="board cpu" id="cpuBoard">
 <div class="side-label"><span><b>CPU</b> <span id="cpuDeckName"></span></span>
@@ -2718,6 +2758,7 @@ background:linear-gradient(180deg, rgba(8,13,26,.50), rgba(8,13,26,.60));}
 <button class="small" data-back type="button">← 戻る</button>
 <h2>遊び方</h2>
 <p>ANIMARIAはモンスターカードのみで戦う1vs1のカードゲームです。ライフポイントはなく、<b>デッキの残り枚数そのものがライフ</b>です。ダメージを受けると、デッキの上からその枚数だけカードが墓地へ送られます。<b>デッキが0枚になった瞬間、そのプレイヤーの敗北</b>です。</p>
+<p>『◯◯』カードとは、カード名に『◯◯』を含むカードのことです。カード名そのものを指す場合は『◯◯』と表記します。</p>
 <h3>対戦の準備</h3>
 <ul>
 <li>初期手札は4枚。引き直し（マリガン）はありません。</li>
@@ -2944,6 +2985,7 @@ background:linear-gradient(180deg, rgba(8,13,26,.50), rgba(8,13,26,.60));}
 <div class="pm-btns" id="pmBtns"></div>
 </div></div>
 <div id="narrModal" role="dialog" aria-modal="true" aria-label="チュートリアル ナレーション"><div class="narr-win"><div class="narr-label">チュートリアル</div><div class="narr-txt" id="narrTxt"></div><div class="narr-hint">▼ タップで次へ</div></div></div>
+<div id="fxNote" aria-live="polite"><div class="fxn-panel" id="fxNoteText"></div></div>
 <div id="notice" aria-live="polite"><div class="nt-panel"><div class="nt-msg" id="noticeMsg"></div><div class="nt-sub" id="noticeSub"></div></div></div>
 <div id="detailModal" role="dialog" aria-modal="true" aria-label="カード詳細"><div class="dm-panel" id="detailPanel"></div></div>
 <div id="editHelpModal" role="dialog" aria-modal="true" aria-label="デッキ編集のヘルプ"><div class="eh-panel"><div class="eh-title">Help</div><p>全5デッキのカードから自由に組み合わせて、オリジナルデッキを1つ作れます。カードの＋／－ボタンで投入枚数を調整し（同じカードは3枚まで、RANK3のカードは各1枚まで）、カードをタップすると詳細が開きます。編集内容はその都度自動で保存されます。</p></div></div>
@@ -3112,7 +3154,7 @@ A:{name:"Blazing Beast", cards:[
 {id:"a-kobold", name:"先陣の紅狼コボルド", rank:0, power:2, n:2, fx:"summon", txt:"このカードが召喚された時、手札の墓地効果が【アタック・ブースト】のカード1枚を墓地トップに置くことができる。", grave:["boost",1], gtxt:"墓地トップに置かれている場合、自分のモンスターのPOWERが＋1される。"},
 {id:"a-jackal", name:"炎牙のブレイズジャッカル", rank:0, power:2, n:2, fx:"jackal", txt:"このカードの相手モンスターへの攻撃宣言時、マナカードを1枚消費することで、ターン終了時までこのカードのPOWERを＋2する。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"a-koala", name:"下剋上のコアラキッド", rank:0, power:2, n:2, fx:"koala", txt:"このカードの攻撃宣言時、ターン終了時まで戦闘する相手モンスターのRANKの数だけこのカードのPOWERがアップする。", grave:["boost",1], gtxt:"墓地トップに置かれている場合、自分のモンスターのPOWERが＋1される。"},
-{id:"a-falcon", name:"突風のブレイズファルコン", rank:0, power:2, n:2, fx:"falcon", txt:"このカードが相手モンスターを戦闘で破壊した時、このカードを手札に戻して、手札にある『ブレイズファルコン』以外のRANK0のカード1枚を召喚できる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
+{id:"a-falcon", name:"突風のブレイズファルコン", rank:0, power:2, n:2, fx:"falcon", txt:"このカードが相手モンスターを戦闘で破壊した時、このカードを手札に戻して、手札にある『ブレイズファルコン』カード以外のRANK0のカード1枚を召喚できる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"a-bulldog", name:"孤高の牙剣士ブルドクス", rank:0, power:1, n:2, fx:"bulldog", txt:"相手のフィールドゾーンのモンスターの数だけこのカードのPOWERがアップする。", grave:["draw",0], gtxt:"墓地トップに置かれている場合、自分のターン開始時にデッキからドローするカードが2枚になる。"},
 {id:"a-buddy", name:"火走りの工作員バディマウス", rank:0, power:1, n:2, fx:"summon", txt:"このカードが召喚された時、自分のデッキからカードを2枚墓地へ送って、相手のフィールドゾーンのモンスター1体を選んで破壊できる。", grave:["draw",0], gtxt:"墓地トップに置かれている場合、自分のターン開始時にデッキからドローするカードが2枚になる。"},
 {id:"a-jagar", name:"狂乱のジャガーノート", rank:1, power:3, n:3, fx:"jagar", txt:"相手のフィールドゾーンにRANK1以上のモンスターが存在する場合、このカードはコストなしで召喚できる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
@@ -3131,7 +3173,7 @@ B:{name:"Blizzard Kingdom", cards:[
 {id:"b-miria", name:"凍てつく呪術師ミリア", rank:0, power:2, n:2, fx:"miria", txt:"自分のターンの召喚フェイズに1度、自分の墓地にある墓地効果が【シールド】のカード1枚を墓地トップに置くことができる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"b-alvin", name:"白銀の剣士アルヴィン", rank:0, power:2, n:2, fx:"alvin", txt:"このカードが相手の攻撃を受けて破壊された時、マナカードを1枚消費することで、自分の墓地にあるRANK0のカード1枚をモンスターとして自分のフィールドゾーンに召喚できる。", grave:["weak",1], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－1される。"},
 {id:"b-valter", name:"氷獄の暗殺者ヴァルター", rank:0, power:2, n:2, fx:"valter", txt:"自分のターンの召喚フェイズに1度、マナカードを1枚消費することで、相手のフィールドゾーンのモンスター1体を破壊できる。", grave:["weak",1], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－1される。"},
-{id:"b-lulu", name:"身代わりの氷人形ルルー", rank:0, power:1, n:2, fx:"lulu", txt:"相手の攻撃を受ける時、このカードを手札に戻し、手札から『ルルー』以外のRANK0のカード1枚をモンスターとして自分のフィールドゾーンに召喚して、戦闘を再開させる。再開した戦闘では、召喚したモンスターの効果を発動できる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
+{id:"b-lulu", name:"身代わりの氷人形ルルー", rank:0, power:1, n:2, fx:"lulu", txt:"相手の攻撃を受ける時、このカードを手札に戻し、手札から『ルルー』カード以外のRANK0のカード1枚をモンスターとして自分のフィールドゾーンに召喚して、戦闘を再開させる。再開した戦闘では、召喚したモンスターの効果を発動できる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"b-sieg", name:"氷結の騎士ジークフリート", rank:1, power:3, n:2, fx:"sieg", txt:"自分のフィールドゾーンにこのカード以外のモンスターが存在する場合、相手はこのカードしか攻撃できない。", grave:["shield",0], gtxt:"墓地トップに置かれているプレイヤーは、自分のモンスターが相手の攻撃を受ける時に発生する超過ダメージを受けない。"},
 {id:"b-bern", name:"豪雪の老司祭ベルンハルト", rank:1, power:3, n:2, fx:"bern", txt:"自分のターンの召喚フェイズに1度、自分の墓地にある墓地効果が【ウィーク・ダウン】のカード1枚を墓地トップに置くことができる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"b-lilia", name:"銀雪の狩人リリア", rank:1, power:2, n:3, fx:"lilia", txt:"このカードが手札から召喚された時、相手のフィールドゾーンのモンスター1体を選んで破壊できる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
@@ -3203,15 +3245,15 @@ E:{name:"Nocturne Dread", cards:[
    創造神アニマリアは「Secret」グループに置く（2026-12-07にStorage 1から移動） */
 const AGENT_BONCLARS=[
 {id:"s1-ogrio", name:"Ａ・Ｂ　特攻のオグリオ", rank:0, power:2, n:1, fx:"s1-ogrio", txt:"自分のターンの召喚フェイズに1度発動できる。このカードのPOWERを＋1する。この効果を発動した相手ターンの開始時にこのカードのPOWERが－2され、相手ターン終了時に元々のPOWERに戻る。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
-{id:"s1-fonda", name:"Ａ・Ｂ　潜伏のフォンダ", rank:0, power:1, n:1, fx:"s1-fonda", txt:"このカードが相手の攻撃を受けて破壊された時、手札にあるカード名に『Ａ・Ｂ』と記載されたカードを2枚墓地へ送ることで、攻撃を行った相手モンスターを破壊できる。", grave:["draw",0], gtxt:"墓地トップに置かれている場合、自分のターン開始時にデッキからドローするカードが2枚になる。"},
+{id:"s1-fonda", name:"Ａ・Ｂ　潜伏のフォンダ", rank:0, power:1, n:1, fx:"s1-fonda", txt:"このカードが相手の攻撃を受けて破壊された時、手札にある『Ａ・Ｂ』カードを2枚墓地へ送ることで、攻撃を行った相手モンスターを破壊できる。", grave:["draw",0], gtxt:"墓地トップに置かれている場合、自分のターン開始時にデッキからドローするカードが2枚になる。"},
 {id:"s1-tikeshi", name:"Ａ・Ｂ　隠密のティケシ", rank:0, power:1, n:1, fx:"s1-tikeshi", txt:"相手の攻撃を受ける時、このカード以外に自分のフィールドゾーンにモンスターが存在する場合、このカードを手札に戻して自分の他のモンスターに攻撃対象を移し替えることができる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
-{id:"s1-teach", name:"Ａ・Ｂ　尖兵のティーチ", rank:0, power:2, n:1, fx:"s1-teach", txt:"このカードが召喚された時、手札にあるカード名に『Ａ・Ｂ』と記載されたカードを1枚墓地へ送ることで、相手のデッキの上からカードを2枚墓地へ送ることができる。", grave:["draw",0], gtxt:"墓地トップに置かれている場合、自分のターン開始時にデッキからドローするカードが2枚になる。"},
-{id:"s1-chaka", name:"Ａ・Ｂ　狂乱のチャカ", rank:1, power:3, n:1, fx:"s1-chaka", txt:"自分のターンの戦闘フェイズ開始時、手札にあるカード名に『Ａ・Ｂ』と記載されたカードを1枚墓地へ送ることで、自分のターン終了時までこのカードのPOWERを＋2する。", grave:["boost",1], gtxt:"墓地トップに置かれている場合、自分のモンスターのPOWERが＋1される。"},
-{id:"s1-noje", name:"Ａ・Ｂ　疾風のノジェ", rank:1, power:3, n:1, fx:"s1-noje", txt:"相手のターンの戦闘フェイズ開始時、手札にあるカード名に『Ａ・Ｂ』と記載されたカードを1枚墓地へ送ることで、相手のターン終了時までこのカードのPOWERを＋2する。ターン終了時まで相手はこのカードしか攻撃できない。", grave:["weak",1], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－1される。"},
-{id:"s1-kenny", name:"Ａ・Ｂ　篤実のケニー", rank:1, power:3, n:1, fx:"s1-kenny", txt:"自分のターンの戦闘フェイズ開始時、手札にあるカード名に『Ａ・Ｂ』と記載されたカードを1枚墓地へ送ることで、自分のターン終了時まで自分のフィールドゾーンにある全てのカードのPOWERを＋1し、相手のターンには相手のターン終了時まで相手の全てのカードのPOWERを－1する。", grave:["life",1], gtxt:"墓地トップに置かれた時、マナカードを1枚消費することで、自分の墓地の底にあるカードを2枚デッキの底に戻すことができる。"},
-{id:"s1-orca", name:"Ａ・Ｂ　機巧のオルカ", rank:2, power:4, n:1, fx:"s1-orca", txt:"自分のターンの召喚フェイズに1度、手札にあるカード名に『Ａ・Ｂ』と記載されたカードを2枚墓地へ送ることで、相手のフィールドゾーンのモンスター1体を選んで破壊できる。この効果を発動したターン、このカードは攻撃できない。", grave:["draw",0], gtxt:"墓地トップに置かれている場合、自分のターン開始時にデッキからドローするカードが2枚になる。"},
-{id:"s1-yoneros", name:"Ａ・Ｂ　刺客のヨネロス", rank:2, power:3, n:1, fx:"s1-yoneros", txt:"このカードが戦闘を行う時、手札にあるカード名に『Ａ・Ｂ』と記載されたカードを任意の枚数墓地へ送ることで、ターン終了時まで戦闘を行う相手カードのPOWERを送った枚数の数だけ下げる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
-{id:"s1-tumio", name:"Ａ・Ｂ　弑逆のトゥミオ", rank:2, power:5, n:1, fx:"s1-tumio", txt:"このカードの相手モンスターへの攻撃宣言時、手札にあるカード名に『Ａ・Ｂ』と記載されたカードを2枚墓地へ送ることで、ターン終了時までこのカードのPOWERを＋2する。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"}
+{id:"s1-teach", name:"Ａ・Ｂ　尖兵のティーチ", rank:0, power:2, n:1, fx:"s1-teach", txt:"このカードが召喚された時、手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、相手のデッキの上からカードを2枚墓地へ送ることができる。", grave:["draw",0], gtxt:"墓地トップに置かれている場合、自分のターン開始時にデッキからドローするカードが2枚になる。"},
+{id:"s1-chaka", name:"Ａ・Ｂ　狂乱のチャカ", rank:1, power:3, n:1, fx:"s1-chaka", txt:"自分のターンの戦闘フェイズ開始時、手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、自分のターン終了時までこのカードのPOWERを＋2する。", grave:["boost",1], gtxt:"墓地トップに置かれている場合、自分のモンスターのPOWERが＋1される。"},
+{id:"s1-noje", name:"Ａ・Ｂ　疾風のノジェ", rank:1, power:3, n:1, fx:"s1-noje", txt:"相手のターンの戦闘フェイズ開始時、手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、相手のターン終了時までこのカードのPOWERを＋2する。ターン終了時まで相手はこのカードしか攻撃できない。", grave:["weak",1], gtxt:"墓地トップに置かれている場合、相手のモンスターのPOWERが－1される。"},
+{id:"s1-kenny", name:"Ａ・Ｂ　篤実のケニー", rank:1, power:3, n:1, fx:"s1-kenny", txt:"自分のターンの戦闘フェイズ開始時、手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、自分のターン終了時まで自分のフィールドゾーンにある全てのカードのPOWERを＋1し、相手のターンには相手のターン終了時まで相手の全てのカードのPOWERを－1する。", grave:["life",1], gtxt:"墓地トップに置かれた時、マナカードを1枚消費することで、自分の墓地の底にあるカードを2枚デッキの底に戻すことができる。"},
+{id:"s1-orca", name:"Ａ・Ｂ　機巧のオルカ", rank:2, power:4, n:1, fx:"s1-orca", txt:"自分のターンの召喚フェイズに1度、手札にある『Ａ・Ｂ』カードを2枚墓地へ送ることで、相手のフィールドゾーンのモンスター1体を選んで破壊できる。この効果を発動したターン、このカードは攻撃できない。", grave:["draw",0], gtxt:"墓地トップに置かれている場合、自分のターン開始時にデッキからドローするカードが2枚になる。"},
+{id:"s1-yoneros", name:"Ａ・Ｂ　刺客のヨネロス", rank:2, power:3, n:1, fx:"s1-yoneros", txt:"このカードが戦闘を行う時、手札にある『Ａ・Ｂ』カードを任意の枚数墓地へ送ることで、ターン終了時まで戦闘を行う相手カードのPOWERを送った枚数の数だけ下げる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
+{id:"s1-tumio", name:"Ａ・Ｂ　弑逆のトゥミオ", rank:2, power:5, n:1, fx:"s1-tumio", txt:"このカードの相手モンスターへの攻撃宣言時、手札にある『Ａ・Ｂ』カードを2枚墓地へ送ることで、ターン終了時までこのカードのPOWERを＋2する。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"}
 ];
 const SECRET=[
 {id:"s1-god", name:"創造神アニマリア", rank:6, power:0, n:1, fx:"s1-god", txt:"このカードが手札から召喚された時、相手のデッキの上からカードを100枚墓地へ送る。このカードは相手カードの効果を受けない。このカードは、自分のフィールドゾーンのモンスター3体とマナゾーンのカード3枚の全てをコストとして墓地の底へ送った場合のみ召喚できる。", grave:["final",1], gtxt:"墓地トップに置かれた時、マナカードを1枚消費することで、このカードを手札に加えることができる。"}
@@ -6369,7 +6411,8 @@ function toast(t, onTapFn){ const el=$("#toast"); el.textContent=t; el.style.dis
 $("#toast").onclick=()=>{ if(!toastClick) return; const f=toastClick; toastClick=null; const el=$("#toast"); el.style.display="none"; el.classList.remove("clickable"); f(); };
 /* ============ CPU効果の解説ウィンドウ ============
    CPU（p===1）の固有効果が実際に発動・使用された時にだけ、その内容を
-   CPUの手札付近の半透明ウィンドウへ表示する。プレイヤー（p===0）の効果では
+   自分フィールドと相手フィールドの間あたりの半透明ウィンドウへ表示する。
+   プレイヤー（p===0）の効果では
    表示しない。文面は確定リストのまま（墓地効果名に【】は付けない）。
    常時効果は表示対象外。呼び出しは各効果の「実際に発動した」分岐の中に置く */
 const FXN={
@@ -6385,16 +6428,16 @@ seria:"セリアの効果発動！相手モンスター1体のPOWER－2！",
 garelto:"ガレルトの効果発動！破壊されたので相手のデッキ2枚を墓地へ！",
 "s1-ogrio":"特攻のオグリオの効果発動！自身のPOWER＋1！次の相手ターン中はPOWER－2され、ターン終了時に元のPOWER値に戻る！",
 "s1-ogrioDown":"特攻のオグリオの効果発動！POWER－2！ターン終了時に元々のPOWER値に戻る！",
-"s1-fonda":"潜伏のフォンダの効果発動！破壊されたので手札のカード名に「A・B」と記載されたカード2枚を墓地へ送り攻撃した相手を破壊！",
+"s1-fonda":"潜伏のフォンダの効果発動！破壊されたので手札の『Ａ・Ｂ』カード2枚を墓地へ送り攻撃した相手を破壊！",
 "s1-tikeshi":"隠密のティケシの効果発動！手札に戻り、攻撃対象を移し替える！",
-"s1-teach":"尖兵のティーチの効果発動！手札のカード名に「A・B」と記載されたカード1枚を墓地へ送り、相手のデッキの上から2枚を墓地へ！",
-"s1-chaka":"狂乱のチャカの効果発動！手札のカード名に「A・B」と記載されたカード1枚を墓地へ送り、自分のターン終了時までPOWER＋2！",
-"s1-noje":"疾風のノジェの効果発動！手札のカード名に「A・B」と記載されたカード1枚を墓地へ送り、相手のターン終了時までPOWER＋2＆デコイ効果を得る！",
-"s1-kenny":"篤実のケニーの効果発動！手札のカード名に「A・B」と記載されたカード1枚を墓地へ送り、自軍全モンスターのPOWER＋1！",
+"s1-teach":"尖兵のティーチの効果発動！手札の『Ａ・Ｂ』カード1枚を墓地へ送り、相手のデッキの上から2枚を墓地へ！",
+"s1-chaka":"狂乱のチャカの効果発動！手札の『Ａ・Ｂ』カード1枚を墓地へ送り、自分のターン終了時までPOWER＋2！",
+"s1-noje":"疾風のノジェの効果発動！手札の『Ａ・Ｂ』カード1枚を墓地へ送り、相手のターン終了時までPOWER＋2＆デコイ効果を得る！",
+"s1-kenny":"篤実のケニーの効果発動！手札の『Ａ・Ｂ』カード1枚を墓地へ送り、自軍全モンスターのPOWER＋1！",
 "s1-kennyDown":"篤実のケニーの効果発動！相手モンスター全てのPOWER－1！",
-"s1-orca":"機巧のオルカの効果発動！手札のカード名に「A・B」と記載されたカード2枚を墓地へ送り、相手モンスター1体を破壊！",
-"s1-yoneros":"刺客のヨネロスの効果発動！手札のカード名に『A・B』の記載があるカードを墓地へ送った枚数分、相手カードのPOWERを下げる！",
-"s1-tumio":"弑逆のトゥミオの効果発動！手札のカード名に「A・B」と記載されたカード2枚を墓地へ送り、POWER＋2！",
+"s1-orca":"機巧のオルカの効果発動！手札の『Ａ・Ｂ』カード2枚を墓地へ送り、相手モンスター1体を破壊！",
+"s1-yoneros":"刺客のヨネロスの効果発動！手札の『Ａ・Ｂ』カードを墓地へ送った枚数分、相手カードのPOWERを下げる！",
+"s1-tumio":"弑逆のトゥミオの効果発動！手札の『Ａ・Ｂ』カード2枚を墓地へ送り、POWER＋2！",
 "s1-god":"創造神アニマリアの効果発動！相手のデッキの上からカードを100枚墓地へ送る！",
 "s1-libre":"キャプテン・リブレの効果発動！手札のマナ・ソウルの墓地効果を持つカードを墓地へ送り、マナゾーンのモンスターを召喚！",
 "s1-risen":"ヴェノム・ライズンの効果発動！墓地のヴェノム・ハイズンを可能な限り召喚！",
@@ -6480,6 +6523,31 @@ cyclops:"サイクロプス・ランページの効果発動！手札2枚を捨�
 cerberus:"ケルベロス・キーパーの効果発動！相手のデッキ3枚を墓地へ！",
 warlock:"ウォーロック・ドミナスの効果発動！デッキ1枚を墓地へ送り、相手モンスター1体を破壊！"
 };
+/* 解説ウィンドウの配置基準：対戦画面が表示されている時だけ、ステージと
+   相手のマナゾーン（#cpuSub）・両フィールドゾーンの画面上の実測位置を返す
+   （画面サイズ・端末で変わるため固定値では決めず、表示のたびに測る）。
+   対戦画面以外では null。墓地一覧を開いている間も対戦画面は表示された
+   ままなので、その間も実測できる */
+function fieldAnchorRects(){
+const g=$("#game"), cs=$("#cpuSub"), cf=$("#cpuField"), mf=$("#meField");
+if(!g||!cs||!cf||!mf||g.style.display!=="flex") return null;
+const gr=g.getBoundingClientRect(), sr=cs.getBoundingClientRect(), cr=cf.getBoundingClientRect(), mr=mf.getBoundingClientRect();
+if(!sr.height||!cr.height||!mr.height) return null;
+return {game:gr, cpuMana:sr, cpuField:cr, meField:mr};
+}
+/* 相手の固有効果の解説ウィンドウは、自分フィールドと相手フィールドの
+   間あたりに置く：相手フィールドの下端と自分フィールドの上端の中点を
+   ウィンドウの中心に合わせる（#fxNote は body直下の固定配置のため、画面座標で
+   left／top を設定し、幅も対戦ステージ幅の94%・最大430pxに合わせる）。
+   対戦画面が表示されていない場合は false を返し、表示しない */
+function positionFxNote(){
+const el=$("#fxNote"); if(!el) return false;
+const a=fieldAnchorRects(); if(!a) return false;
+el.style.left=(a.game.left+a.game.width/2)+"px";
+el.style.top=((a.cpuField.bottom+a.meField.top)/2)+"px";
+el.style.width=Math.min(430,a.game.width*.94)+"px";
+return true;
+}
 let fxNoteQueue=[], fxNoteBusy=false, fxNoteTimer=null;
 function fxNote(p, key){
 if(p!==1||!FXN[key]) return; /* CPUの効果だけを表示する */
@@ -6492,7 +6560,7 @@ if(fxNoteBusy) return;
 const t=fxNoteQueue.shift(); if(t==null) return;
 const el=$("#fxNote"), tx=$("#fxNoteText"); if(!el||!tx){ fxNoteQueue=[]; return; }
 fxNoteBusy=true;
-tx.textContent=t; el.classList.add("on");
+tx.textContent=t; if(!positionFxNote()){ fxNoteBusy=false; fxNoteQueue=[]; return; } el.classList.add("on");
 const dur= SET.anim==="fast"? 1250: SET.anim==="off"? 1500: 2100;
 fxNoteTimer=setTimeout(()=>{ el.classList.remove("on"); fxNoteTimer=setTimeout(()=>{ fxNoteBusy=false; pumpFxNote(); },270); }, dur);
 }
@@ -6928,6 +6996,7 @@ else if(G.over) ab.innerHTML='<span class="ab-info">対戦終了</span>';
 else ab.innerHTML='<span class="ab-info">'+(G.turn===1?"CPUのターンです…":"処理中…")+'</span>';
 renderDetail();
 syncModeBar();
+if(typeof refreshGraveViewIfOpen==="function") refreshGraveViewIfOpen(); /* 墓地一覧を開いている間も、裏で進む対戦に合わせて一覧を最新に保つ */
 /* attach handlers */
 document.querySelectorAll("[data-act]").forEach(el=>{
 el.onclick=()=>onTap(el.dataset.act, el.dataset);
@@ -6939,11 +7008,34 @@ applyTutorBlink(); /* チュートリアル中は、次にタップして欲し�
 let detailState = null; /* {side, uid, onField} 開いているカード詳細 */
 let resultWinner = null; /* 終了時の勝者（結果モーダル表示中） */
 let noticeTimer = null;
-/* 解説ウィンドウの表示位置の判定：今操作しているカードがある盤面の側（0=自分／1=相手）。
-   解説ウィンドウ自体はその反対側の盤面上に表示する（自分のカード操作中は上部、相手のカード操作中は下部）。
-   ターン開始時はターンプレイヤーの側、タップや詳細を開くたびにそのカードの側へ更新される */
+/* 解説ウィンドウの表示位置：対戦中は操作中のカードの側によらず、パネルの
+   中心を相手のマナゾーン（#cpuSub）とフィールドゾーン（#cpuField）の中間に
+   置く。noticeSide は既存コードとの互換のため保持するが、位置の決定には
+   使わない */
 let noticeSide = 0;
 function syncNoticeSide(){ const el=$("#notice"); if(el) el.classList.toggle("nt-low", noticeSide===1); }
+/* パネルの top に、相手のマナゾーンの中心とフィールドゾーンの中心の中間の
+   画面座標を設定し、CSS側の translateY(-50%) でパネルの中心をその座標に
+   一致させる。長文でもステージ上端からはみ出さないよう、高さの上限は
+   ステージ上端から相手フィールドの下端までの範囲に収める。
+   対戦画面以外（タイトル画面の警告など）では従来通り画面上部に出す。
+   配置の切り替えでパネルが滑って見えないよう、切り替え中だけ遷移を止める */
+function positionNoticePanel(){
+const el=$("#notice"); if(!el) return;
+const panel=el.querySelector(".nt-panel"); if(!panel) return;
+const a=fieldAnchorRects();
+panel.style.transition="none";
+if(a){
+el.classList.add("nt-anchored");
+panel.style.top=(((a.cpuMana.top+a.cpuMana.height/2)+(a.cpuField.top+a.cpuField.height/2))/2)+"px";
+panel.style.maxHeight=Math.max(120, Math.floor(a.cpuField.bottom-a.game.top))+"px";
+} else {
+el.classList.remove("nt-anchored");
+panel.style.top=""; panel.style.maxHeight="";
+}
+void panel.offsetWidth;
+panel.style.transition="";
+}
 function showNotice(msg, sub){
 const el=$("#notice"); if(!el) return;
 /* 「CPUが考えています」のウィンドウは全ての解説系ウィンドウの一番下のレイヤーにする */
@@ -6951,12 +7043,19 @@ el.classList.toggle("cpu-thinking", ((msg||"")+(sub||"")).indexOf("CPUが考え�
 syncNoticeSide();
 $("#noticeMsg").textContent=msg||"";
 $("#noticeSub").textContent=sub||"";
+positionNoticePanel();
 el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
 clearTimeout(noticeTimer);
 const dur= SET.anim==="off"? 700: SET.anim==="fast"? 1100: 1750;
 noticeTimer=setTimeout(()=>{ el.classList.remove("on"); }, dur);
 }
 function hideNotice(){ const el=$("#notice"); if(el) el.classList.remove("on"); clearTimeout(noticeTimer); }
+/* 画面回転・リサイズで盤面の位置が変わったら、表示中の2つの解説ウィンドウも
+   盤面に追従させる（相手マナ／フィールド間と、両フィールド間への配置を保つ） */
+window.addEventListener("resize", ()=>{
+const nt=$("#notice"); if(nt && nt.classList.contains("on")) positionNoticePanel();
+const fx=$("#fxNote"); if(fx && fx.classList.contains("on") && !positionFxNote()) clearFxNote();
+});
 /* 旧setCenter呼び出し互換：メッセージは通知ウィンドウで手前に表示し、スッとフェードアウトさせる */
 function setCenter(msg, sub){ if(msg||sub) showNotice(msg||"", sub||""); }
 function selHandIdx(){ if(!sel||sel.kind!=="hand"||!G) return -1; return G.players[0].hand.findIndex(c=>c.uid===sel.uid); }
@@ -6979,7 +7078,7 @@ return false;
 }
 function syncModeBar(){
 const bar=$("#modeBar"); if(!bar) return;
-/* 解説ウィンドウ（通知）の表示位置は、操作中のカードがある盤面の反対側に追従させる（cost-openクラスは互換のため保持） */
+/* 解説ウィンドウ（通知）の表示位置は相手のマナゾーンとフィールドゾーンの中間で固定（cost-openクラスは互換のため保持） */
 const ntEl=$("#notice"); if(ntEl) ntEl.classList.toggle("cost-open", !!(mode && (mode.type==="cost"||mode.type==="manaPay")));
 syncNoticeSide();
 const cntEl=$("#modeBarCount"), confEl=$("#modeBarConfirm");
@@ -7023,7 +7122,7 @@ m.classList.toggle("grave-detail", isGraveDetail);
    ただし墓地一覧から開いた詳細は、どちらの墓地でも画面の下部に表示する */
 m.classList.toggle("dm-top", !!detailState && !isGraveDetail && detailState.side===0);
 m.classList.toggle("dm-low", !!detailState && (isGraveDetail || detailState.side===1));
-/* 戦闘フェイズの詳細表示中も、解説ウィンドウの位置は操作中のカードの側に追従する（detail-openクラスは互換のため保持） */
+/* 解説ウィンドウの位置は詳細表示中も相手のマナゾーンとフィールドゾーンの中間で固定（detail-openクラスは互換のため保持） */
 const nt=$("#notice"); if(nt) nt.classList.toggle("detail-open", isBattleDetail);
 fitDetailPanelToField();
 }
@@ -7053,7 +7152,7 @@ function showDetail(side, inst, onField){
 playSe("select"); /* 選択音：カード詳細モーダルを開く */
 hideArtZoomNow();
 detailState={side:side, uid:inst.uid, onField:!!onField, kind:onField? "field": "hand"};
-noticeSide=side; /* このカードの操作に伴う解説は、反対側の盤面上に表示する */
+noticeSide=side; /* 互換のため保持（解説ウィンドウの位置は相手のマナゾーンとフィールドゾーンの中間で固定） */
 $("#detailModal").classList.add("on");
 syncDetailModalClass();
 renderDetail();
@@ -7069,7 +7168,7 @@ hideArtZoomNow();
    カードイラストの下に「閉じる」ボタンを置き、閉じる操作はそのボタンからのみ行う
    （タップで閉じる共通判定は closeBtn の間だけ無効化する。呼び出し側を参照） */
 detailState={side:side, uid:inst.uid, onField:false, kind:"list", inst:inst, fromMana:!!fromMana, fromGrave:!!fromGrave, closeBtn:!!(opts&&opts.closeBtn)};
-noticeSide=side; /* このカードの操作に伴う解説は、反対側の盤面上に表示する */
+noticeSide=side; /* 互換のため保持（解説ウィンドウの位置は相手のマナゾーンとフィールドゾーンの中間で固定） */
 $("#detailModal").classList.add("on");
 syncDetailModalClass();
 renderDetail();
@@ -11653,7 +11752,7 @@ opts=opts||{};
 if(!fromRect||!toRect||SET.anim==="off") return Promise.resolve();
 const dur = SET.anim==="fast"? 260: 520;
 const el=document.createElement("div");
-el.className="fly-card"+(opts.back?" back":"");
+el.className="fly-card"+(opts.back?" back":"")+(opts.under?" under-grave":""); /* 墓地の底への移動だけ解説ウィンドウより下のレイヤーにする（.fly-card.under-grave参照） */
 const w=Math.max(fromRect.width,34), h=w*1.4;
 el.style.left=fromRect.left+"px"; el.style.top=fromRect.top+"px"; el.style.width=fromRect.width+"px"; el.style.height=fromRect.height+"px";
 el.innerHTML='<img src="'+src+'" alt="">';
@@ -12363,7 +12462,10 @@ opts=opts||{};
 const pl=G.players[p];
 const shieldAtStart = opts.monsterBattle &&!opts.pierce && graveMods(p).shield;
 if(shieldAtStart && amount>0){ log((p===0?"あなた":"CPU")+"は"+LB+"シールド"+RB+"で超過ダメージを受けなかった。"); await playShieldFlash(p); return 0;}
-if(amount>0){ showDeckLoss(p, Math.min(amount, pl.deck.length));
+/* ダメージ表示はデッキ残り枚数で頭打ちにせず、受けたダメージ分をそのまま表示する
+   （処理途中で【ライフ・ゲイン】等によりデッキが回復し、残り枚数を上回る分まで
+   実際にダメージ処理が続く場合があるため） */
+if(amount>0){ showDeckLoss(p, amount);
 if(pl.deck.length>0) playDamageSe(); /* ダメージ発生音：「－n」表示と同時、ダメージ1件につき1回 */ }
 let dealt=0;
 for(let i=0;i<amount;i++){
@@ -12847,8 +12949,7 @@ const summoned=await summonFromMana(p, mi);
 if(summoned && findOnField(p, summoned.uid)){ summoned.tempSummon=true; log("センチネル・ゴーレムの効果で召喚した"+DEF[summoned.def].name+"は、ターン終了時に破壊される。"); render(); }
 }
 /* マナゾーンから召喚された時の固有効果群（デッキE） */
-/* 尖兵のティーチ：このカードを召喚した時（任意）、手札にあるカード名に「A・B」と
-   記載されたカードを1枚墓地へ送ることで相手のデッキの上からカードを2枚墓地へ
+/* 尖兵のティーチ：このカードを召喚した時（任意）、手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで相手のデッキの上からカードを2枚墓地へ
    送ることができる。コストの送り元は手札
    （文面の「１枚墓地に送る」は手札を指す。2026-12-02涼太の訂正で確定。
    コストは2026-12-03涼太の指定で名称指定（A・Bのカードのみ）へ変更）。
@@ -12862,13 +12963,13 @@ async function teachOnSummon(p, inst){
 const pl=G.players[p], foe=G.players[1-p];
 if(G.over||DEF[inst.def].fx!=="s1-teach"||!findOnField(p, inst.uid)) return;
 if(abHandCount(p)<1||!foe.deck.length) return;
-const goTeach=await askYesNo(p,"尖兵のティーチの効果","召喚した時：手札にあるカード名に「A・B」と記載されたカードを1枚墓地へ送ることで、相手のデッキの上からカードを2枚墓地へ送ることができます。発動しますか？");
+const goTeach=await askYesNo(p,"尖兵のティーチの効果","召喚した時：手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、相手のデッキの上からカードを2枚墓地へ送ることができます。発動しますか？");
 if(!goTeach||G.over||abHandCount(p)<1||!findOnField(p, inst.uid)||!foe.deck.length) return;
 fxNote(p,"s1-teach");
 await playFxFlash(inst.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札のA・Bのカードを墓地へ送って相手のデッキを削る */
 const paidTeach=await payABHandToGrave(p,"尖兵のティーチ：墓地へ送る手札");
 if(paidTeach && !G.over){
-log("尖兵のティーチの効果：手札にあるカード名に「A・B」と記載されたカードを1枚墓地へ送り、相手のデッキの上からカードを2枚墓地へ送る。");
+log("尖兵のティーチの効果：手札にある『Ａ・Ｂ』カードを1枚墓地へ送り、相手のデッキの上からカードを2枚墓地へ送る。");
 await millToGrave(1-p, 2);
 render();
 }
@@ -13885,7 +13986,7 @@ async function askYonerosCount(side, title, myPw, foePw, rev){
   return 0; /* 払っても勝敗が好転しないなら使わない */
 }
 /* 刺客のヨネロスの効果処理（攻撃する時／攻撃を受ける時で共用）：
-   手札のカード名に『A・B』の記載があるカードを任意の枚数墓地へ送り、送った枚数分だけ
+   手札の『Ａ・Ｂ』カードを任意の枚数墓地へ送り、送った枚数分だけ
    戦闘を行う相手カードのPOWERをターン終了時まで下げる（任意）。一時効果は相手側の
    tempAdd へ負数で入れ、ターン終了時のクリーンアップで消える。
    保護中のセレスティア／創造神アニマリア等、相手の効果を受けないカードには効かない */
@@ -13910,8 +14011,7 @@ async function tryYonerosFx(yoSide, attSide, atkInst, defSide, defInst){
     return !G.over && !!findOnField(yoSide, yoInst.uid) && !!findOnField(foeSide, foeInst.uid);
   };
   if(yoSide===0||isRemoteSeat(yoSide)){
-    /* プレイヤー：確認ウィンドウに、コストとして払える「カード名に『A・B』の記載が
-       あるカード」の全名称と「墓地に送るのをやめる」を並べ、1枚選ぶたびにそのカードを
+    /* プレイヤー：確認ウィンドウに、コストとして払える『Ａ・Ｂ』カードの全名称と「墓地に送るのをやめる」を並べ、1枚選ぶたびにそのカードを
        墓地へ送って（墓地効果も処理して）ウィンドウを出し直す。「やめる」を選ぶか、
        払えるA・Bカードが手札から無くなるまで繰り返す。ウィンドウ内には、この効果で
        既に墓地へ送ったカードの枚数カウンター（askChoice の extra.count）を常時表示する。
@@ -13927,7 +14027,7 @@ async function tryYonerosFx(yoSide, attSide, atkInst, defSide, defInst){
         return {label:DEF[x.c.def].name+"（R"+DEF[x.c.def].rank+"/P"+DEF[x.c.def].power+"）", sub:"墓地効果："+LB+graveLabel(gd)+RB, value:x.i}; });
       optsYo.push({label:"墓地に送るのをやめる", value:-1, cls:"small"});
       const vYo=await askChoice(yoSide, title,
-        "墓地へ送る、カード名に『A・B』の記載があるカードを1枚選んでください。送った枚数分、ターン終了時まで戦闘を行う相手カード（"+DEF[foeInst.def].name+"）のPOWERが下がります。（相手の現在のPOWER "+curFoePw+"）",
+        "墓地へ送る『Ａ・Ｂ』カードを1枚選んでください。送った枚数分、ターン終了時まで戦闘を行う相手カード（"+DEF[foeInst.def].name+"）のPOWERが下がります。（相手の現在のPOWER "+curFoePw+"）",
         optsYo, "select", {count:paidYo});
       if(typeof vYo!=="number"||vYo<0) break; /* 「墓地に送るのをやめる」／時間切れ */
       if(vYo>=plYo.hand.length||!isABCard(plYo.hand[vYo])) continue; /* 手札が変わっていたら選び直す */
@@ -13950,7 +14050,7 @@ async function tryYonerosFx(yoSide, attSide, atkInst, defSide, defInst){
     const foePwNow=effPower(foeSide, foeInst, {foe:yoInst, atk:foeSide===attSide});
     const FP=G.players[foeSide];
     FP.tempAdd[foeInst.uid]=(FP.tempAdd[foeInst.uid]||0)-paidYo;
-    log("刺客のヨネロスの効果：手札のカード名に『A・B』の記載があるカードを"+paidYo+"枚墓地へ送り、"+DEF[foeInst.def].name+"のPOWER－"+paidYo+"（ターン終了時まで）。"); render();
+    log("刺客のヨネロスの効果：手札の『Ａ・Ｂ』カードを"+paidYo+"枚墓地へ送り、"+DEF[foeInst.def].name+"のPOWER－"+paidYo+"（ターン終了時まで）。"); render();
     floatBattleDelta(attSide, atkInst, defSide, defInst, foeSide, foeInst, foePwNow);
     playDebuffShake(foeInst.uid); /* POWERダウン発動：青く光って小刻みに震える */
     await playPurpleSlash(foeInst.uid); /* ヨネロスの効果を使った戦闘では、攻撃の閃光を紫色にする */
@@ -13989,8 +14089,7 @@ async function resolveBattle(attSide, atkInst, defInst){
   log((attSide===0?"あなた":"CPU")+"の"+aDef.name+"が攻撃宣言。");
   if(defInst && aDef.fx==="gabriela") fxNote(attSide,"gabriela"); /* CPUのガブリエラが相手モンスターへ攻撃宣言した時だけ表示（fxNote側でCPU限定） */
   render(); await wait(250);
- /* 弑逆のトゥミオ：相手モンスターへの攻撃宣言時、手札にあるカード名に「A・B」と
-記載されたカードを2枚墓地へ送ることでターン終了時までこのカードのPOWERを
+ /* 弑逆のトゥミオ：相手モンスターへの攻撃宣言時、手札にある『Ａ・Ｂ』カードを2枚墓地へ送ることでターン終了時までこのカードのPOWERを
 ＋2できる（任意）。ブレイズジャッカルと裁定を揃え、ダイレクトアタック時は
 発動できない。コストで送った手札は1枚ずつ墓地トップへ置かれ、墓地効果も
 それぞれ処理する。上昇は tempAdd へ入れ、ターン終了時のクリーンアップで
@@ -13998,14 +14097,14 @@ async function resolveBattle(attSide, atkInst, defInst){
 if(aDef.fx==="s1-tumio" && defInst && abHandCount(attSide)>=2){
 const bTuA=effPower(attSide, atkInst, {foe:defInst, atk:true});
 const bTuD=effPower(defSide, defInst, {foe:atkInst});
-const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札にあるカード名に「A・B」と記載されたカードを2枚墓地へ送って、ターン終了時までこのカードのPOWERを＋2しますか？","atk",{aPw:bTuA,dPw:bTuD},{aPw:bTuA+2,dPw:bTuD},{rev:battleReverseFor(atkInst, defInst)});
+const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札にある『Ａ・Ｂ』カードを2枚墓地へ送って、ターン終了時までこのカードのPOWERを＋2しますか？","atk",{aPw:bTuA,dPw:bTuD},{aPw:bTuA+2,dPw:bTuD},{rev:battleReverseFor(atkInst, defInst)});
     if(goTu && abHandCount(attSide)>=2 && findOnField(attSide, atkInst.uid)){
       fxNote(attSide,"s1-tumio");
       await playFxFlash(atkInst.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札のA・Bのカード2枚を墓地へ送ってPOWER＋2する */
       let paidTu=0;
       while(paidTu<2 && abHandCount(attSide)>0 && !G.over){ const okTu=await payABHandToGrave(attSide,"弑逆のトゥミオ：墓地へ送る手札"); if(!okTu) break; paidTu++; }
       if(paidTu>=2 && !G.over && findOnField(attSide, atkInst.uid)){
-        A.tempAdd[atkInst.uid]=(A.tempAdd[atkInst.uid]||0)+2; log("弑逆のトゥミオの効果：手札にあるカード名に「A・B」と記載されたカードを2枚墓地へ送り、自身のPOWER＋2（ターン終了時まで）。"); render();
+        A.tempAdd[atkInst.uid]=(A.tempAdd[atkInst.uid]||0)+2; log("弑逆のトゥミオの効果：手札にある『Ａ・Ｂ』カードを2枚墓地へ送り、自身のPOWER＋2（ターン終了時まで）。"); render();
  if(findOnField(defSide, defInst.uid)) floatBattleDelta(attSide, atkInst, defSide, defInst, attSide, atkInst, bTuA);
         playBuffShake(atkInst.uid); /* POWERアップ発動：赤く光って小刻みに震える（コアラキッドと同じ赤い演出＋上昇SEは addPowerFloat／floatBattleDelta 側で鳴る） */
         /* 弑逆のトゥミオだけは、赤い演出に加えて画面全体も短く振動させる
@@ -14095,7 +14194,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
     }
   }
   if(aDef.fx==="s1-yoneros"){
-    /* 刺客のヨネロス：戦闘を行う時、手札のカード名に『A・B』の記載があるカードを
+    /* 刺客のヨネロス：戦闘を行う時、手札の『Ａ・Ｂ』カードを
        任意の枚数墓地へ送ることで、ターン終了時まで戦闘を行う相手カードのPOWERを
        墓地に送った枚数分下げることができる（任意）。攻撃を行う時はこちらで判定し、
        相手から攻撃を受ける時も同じ効果を使える（防御側の処理はPOWER比較の直前）。
@@ -14626,7 +14725,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
     render(); return;
   }
   /* 刺客のヨネロス（攻撃を受ける時）：「戦闘を行う時」の効果のため、相手から攻撃を
-     受ける時も、手札のカード名に『A・B』の記載があるカードを任意の枚数墓地へ送ることで
+     受ける時も、手札の『Ａ・Ｂ』カードを任意の枚数墓地へ送ることで
      攻撃カードのPOWERをターン終了時まで送った枚数分下げることができる（任意）。判定は
      全ての対象移し替え・入れ替え効果が終わった後の最終的な攻撃対象に対して行う
      （ティケシで対象が移った場合はヨネロスは攻撃を受けないため発動しない。ルルー等で
@@ -15275,8 +15374,7 @@ async function destroyMonster(p, inst, ctx){
       if(G.over) return;
     }
     if(d.fx==="s1-fonda" && destroyedByOppAttack){
-      /* 潜伏のフォンダ：相手の攻撃を受けて破壊された時、手札にあるカード名に「A・B」と
-         記載されたカードを2枚墓地へ送ることで攻撃を行った相手モンスターを破壊できる
+      /* 潜伏のフォンダ：相手の攻撃を受けて破壊された時、手札にある『Ａ・Ｂ』カードを2枚墓地へ送ることで攻撃を行った相手モンスターを破壊できる
          （任意）。アルヴィンと同じ「相手の攻撃を受けて破壊された時」型で、効果による
          破壊では発動しない。攻撃者は戦闘相手（ctx.foeInst）で、まだ場に残っている
          場合のみ対象にできる。保護中のセレスティアは相手の効果で破壊できないため
@@ -15284,14 +15382,14 @@ async function destroyMonster(p, inst, ctx){
          処理する（ヴァルザード等の2枚破棄と同じ仕組み） */
       const foeFon=ctx.foeInst;
       if(foeFon && abHandCount(p)>=2 && findOnField(1-p, foeFon.uid) && !oppFxImmune(1-p, foeFon)){
-        const goFon=await askYesNo(p,"潜伏のフォンダの効果","手札にあるカード名に「A・B」と記載されたカードを2枚墓地へ送って、攻撃を行った"+DEF[foeFon.def].name+"を破壊しますか？");
+        const goFon=await askYesNo(p,"潜伏のフォンダの効果","手札にある『Ａ・Ｂ』カードを2枚墓地へ送って、攻撃を行った"+DEF[foeFon.def].name+"を破壊しますか？");
         if(goFon && abHandCount(p)>=2 && findOnField(1-p, foeFon.uid)){
           fxNote(p,"s1-fonda");
           await playFxFlash(inst.uid); /* 破壊された時の固有効果の発動フラッシュ（2回）→その後に手札のA・Bのカード2枚を墓地へ送って攻撃者を破壊する */
           let paidFon=0;
           while(paidFon<2 && abHandCount(p)>0 && !G.over){ const okFon=await payABHandToGrave(p,"潜伏のフォンダ：墓地へ送る手札"); if(!okFon) break; paidFon++; }
           if(paidFon>=2 && !G.over && findOnField(1-p, foeFon.uid)){
-            log("潜伏のフォンダの効果：手札にあるカード名に「A・B」と記載されたカードを2枚墓地へ送って、攻撃を行った"+DEF[foeFon.def].name+"を破壊。");
+            log("潜伏のフォンダの効果：手札にある『Ａ・Ｂ』カードを2枚墓地へ送って、攻撃を行った"+DEF[foeFon.def].name+"を破壊。");
             /* 破壊する相手カードに爆発のエフェクトを発生させてから破壊する
                （音はフォンダ専用の爆発SE。発動フラッシュはこのブロックの冒頭で済んでいるため preFlashed で渡す） */
             const locFon=findOnField(1-p, foeFon.uid);
@@ -15802,8 +15900,7 @@ playBuffShake(inst.uid); /* POWERアップ発動：コアラキッドと同じ�
 return true;
 }
 if(kind==="s1-orca"){
-/* 機巧のオルカ：自分のターンの召喚フェイズに1度だけ、手札にあるカード名に「A・B」と
-   記載されたカードを2枚墓地へ送ることで、相手のフィールドゾーンのモンスター1体を
+/* 機巧のオルカ：自分のターンの召喚フェイズに1度だけ、手札にある『Ａ・Ｂ』カードを2枚墓地へ送ることで、相手のフィールドゾーンのモンスター1体を
    選んで破壊できる。送った手札は1枚ずつ墓地トップへ置かれ、墓地効果もそれぞれ
    処理する。破壊対象はコスト支払いの後に選び直す（コストで置かれたカードの
    墓地効果処理で盤面が変わる可能性があるため）。1度だけの制約はカード個体ごとに
@@ -15924,7 +16021,7 @@ if(d.fx==="e-skull"&&inSummon) add("効果：マナゾーンのカードを召�
 if(d.fx==="e-cyclops"&&inSummon) add("効果：手札2枚を捨ててマナゾーンのカードを召喚（1ターンに1度）","e-cyclops", !pl.cyclopsUsed&&fieldList(p).length<3&&pl.mana.some(canGenericEffectSummon)&&pl.hand.length>=2, "summon");
 if(d.fx==="e-warlock"&&inSummon) add("効果：デッキ1枚を墓地へ送り相手1体を破壊（召喚フェイズに1度）","e-warlock", !pl.warlockUsed&&destroyableFoes(p).length>0&&pl.deck.length>=2, "summon");
 if(d.fx==="s1-ogrio"&&inSummon) add("効果：自身のPOWER＋1（召喚フェイズ毎に1度／次の相手ターン中は－2・終了時に元に戻る）","s1-ogrio", !pl.summonFxUsed[inst.uid], "summon");
-if(d.fx==="s1-orca"&&inSummon) add("効果：カード名に「A・B」と記載されたカード2枚を墓地へ送り相手1体を破壊（召喚フェイズに1度／発動したターンは攻撃できない）","s1-orca", !pl.summonFxUsed[inst.uid]&&abHandCount(p)>=2&&destroyableFoes(p).length>0, "summon");
+if(d.fx==="s1-orca"&&inSummon) add("効果：『Ａ・Ｂ』カード2枚を墓地へ送り相手1体を破壊（召喚フェイズに1度／発動したターンは攻撃できない）","s1-orca", !pl.summonFxUsed[inst.uid]&&abHandCount(p)>=2&&destroyableFoes(p).length>0, "summon");
 if(d.fx==="s1-mantilga"&&inSummon) add("効果：このカードを破壊してPOWER２以下のカードを召喚","s1-mantilga", pl.hand.some(c=>DEF[c.def].power<=2&&canGenericEffectSummon(c)), "summon");
 return btns;
 }
@@ -16119,7 +16216,7 @@ showPowerChanges(pwSnapGor);
 }
 }
 /* ボンクラーズの手札コストは名称指定（2026-12-03涼太の指定）：コストにできるのは
-   手札にあるカード名に「A・B」と記載されたカードだけ（カード名の実表記は
+   手札にある『Ａ・Ｂ』カードだけ（カード名の実表記は
    全角の「Ａ・Ｂ」で始まるA・Bシリーズのカード）。手札コストを払うボンクラーズの
    効果は全てこの判定を通し、A・Bのカードが手札に無い／不足する場合は発動できない */
 function isABCard(c){ if(!c||!DEF[c.def]) return false; const nm=DEF[c.def].name; return nm.indexOf("Ａ・Ｂ")>=0||nm.indexOf("A・B")>=0; }
@@ -16148,7 +16245,7 @@ render(); await flyHandToGrave(p, hr, dc);
 await sendToGraveTop(p, dc);
 return true;
 }
-/* 手札にあるカード名に「A・B」と記載されたカードを1枚墓地へ送る（ボンクラーズの
+/* 手札にある『Ａ・Ｂ』カードを1枚墓地へ送る（ボンクラーズの
    手札コスト専用）：選択肢に出るのはA・Bのカードだけで、送るカードは持ち主が選ぶ
    （CPUは最も価値の低いA・Bのカードを選ぶ）。通常の「手札を捨てる」処理と同じく
    墓地トップへ置かれ、墓地効果も発動する。送れたら true を返す */
@@ -16158,7 +16255,7 @@ const targets=pl.hand.map((c,i)=>({c,i})).filter(x=>isABCard(x.c));
 if(!targets.length) return false;
 let di=-1;
 if(p===0||isRemoteSeat(p)){
-const v=await askChoice(p,title,"墓地へ送るカード名に「A・B」と記載されたカードを1枚選んでください（捨てたカードの墓地効果も発動します）。",
+const v=await askChoice(p,title,"墓地へ送る『Ａ・Ｂ』カードを1枚選んでください（捨てたカードの墓地効果も発動します）。",
 targets.map(x=>{ const gd=DEF[x.c.def].grave;
 return {label:DEF[x.c.def].name+"（R"+DEF[x.c.def].rank+"/P"+DEF[x.c.def].power+"）", sub:"墓地効果："+LB+graveLabel(gd)+RB, value:x.i}; }), "select");
 di=(typeof v==="number")? v: -1;
@@ -16183,7 +16280,7 @@ await sendToGraveTop(p, dc);
 return true;
 }
 /* ボンクラーズの「戦闘フェイズ開始時」効果（チャカ／ノジェ／ケニー）：いずれも任意で、
-   コストとして手札にあるカード名に「A・B」と記載されたカードを1枚墓地へ送る。
+   コストとして手札にある『Ａ・Ｂ』カードを1枚墓地へ送る。
    適用した増減は tempAdd へ入れ、
    「自分のターン終了時まで／相手のターン終了時まで」はターン終了時の
    クリーンアップで消える。コキュートスの戦闘フェイズ開始時効果と同じ
@@ -16203,20 +16300,20 @@ if(G.over) return;
 if(!m||!findOnField(p, m.uid)) continue;
 const fx=DEF[m.def].fx;
 if(fx==="s1-chaka" && abHandCount(p)>=1){
-const goCh=await askYesNo(p,"狂乱のチャカの効果","戦闘フェイズ開始時：手札にあるカード名に「A・B」と記載されたカードを1枚墓地へ送ることで、狂乱のチャカのPOWERを自分のターン終了時まで＋2できます。発動しますか？");
+const goCh=await askYesNo(p,"狂乱のチャカの効果","戦闘フェイズ開始時：手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、狂乱のチャカのPOWERを自分のターン終了時まで＋2できます。発動しますか？");
 if(goCh && abHandCount(p)>=1 && !G.over){
 fxNote(p,"s1-chaka");
 await playFxFlash(m.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札のA・Bのカードを墓地へ送ってPOWER＋2する */
 const paidCh=await payABHandToGrave(p,"狂乱のチャカ：墓地へ送る手札");
 if(paidCh && !G.over && findOnField(p, m.uid)){
 pl.tempAdd[m.uid]=(pl.tempAdd[m.uid]||0)+2;
-log("狂乱のチャカの効果：手札にあるカード名に「A・B」と記載されたカードを1枚墓地へ送り、自身のPOWER＋2（自分のターン終了時まで）。");
+log("狂乱のチャカの効果：手札にある『Ａ・Ｂ』カードを1枚墓地へ送り、自身のPOWER＋2（自分のターン終了時まで）。");
 render(); addPowerFloat(m.uid, 2); playBuffShake(m.uid); /* POWERアップ発動：赤く光って小刻みに震える */
 }
 }
 }
 if(fx==="s1-kenny" && abHandCount(p)>=1){
-const goKe=await askYesNo(p,"篤実のケニーの効果","戦闘フェイズ開始時：手札にあるカード名に「A・B」と記載されたカードを1枚墓地へ送ることで、自分のモンスター全てのPOWERを自分のターン終了時まで＋1し、相手のターンに全ての相手カードのPOWERを相手のターン終了時まで－1できます。発動しますか？");
+const goKe=await askYesNo(p,"篤実のケニーの効果","戦闘フェイズ開始時：手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、自分のモンスター全てのPOWERを自分のターン終了時まで＋1し、相手のターンに全ての相手カードのPOWERを相手のターン終了時まで－1できます。発動しますか？");
 if(goKe && abHandCount(p)>=1 && !G.over){
 fxNote(p,"s1-kenny");
 await playFxFlash(m.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札のA・Bのカードを墓地へ送って適用する */
@@ -16224,7 +16321,7 @@ const paidKe=await payABHandToGrave(p,"篤実のケニー：墓地へ送る手�
 if(paidKe && !G.over){
 for(const t of fieldList(p)){ pl.tempAdd[t.uid]=(pl.tempAdd[t.uid]||0)+1; addPowerFloat(t.uid, 1); playBuffShake(t.uid); /* POWERが上がるカード全てに、コアラキッドと同じ赤く光って小刻みに震える演出を付ける（上昇SEは addPowerFloat 側で鳴る） */ }
 pl.kennyDown=(pl.kennyDown||0)+1;
-log("篤実のケニーの効果：手札にあるカード名に「A・B」と記載されたカードを1枚墓地へ送り、自分のモンスター全てのPOWER＋1（自分のターン終了時まで）。相手のターンに、全ての相手カードのPOWER－1（相手のターン終了時まで）。");
+log("篤実のケニーの効果：手札にある『Ａ・Ｂ』カードを1枚墓地へ送り、自分のモンスター全てのPOWER＋1（自分のターン終了時まで）。相手のターンに、全ての相手カードのPOWER－1（相手のターン終了時まで）。");
 render();
 }
 }
@@ -16234,7 +16331,7 @@ for(const m of [...op.field]){
 if(G.over) return;
 if(!m||!findOnField(1-p, m.uid)) continue;
 if(DEF[m.def].fx==="s1-noje" && abHandCount(1-p)>=1){
-const goNo=await askYesNo(1-p,"疾風のノジェの効果","相手の戦闘フェイズ開始時：手札にあるカード名に「A・B」と記載されたカードを1枚墓地へ送ることで、疾風のノジェのPOWERを相手のターン終了時まで＋2し、ターン終了時までデコイ効果（相手はこのカードしか攻撃できない）を得られます。発動しますか？");
+const goNo=await askYesNo(1-p,"疾風のノジェの効果","相手の戦闘フェイズ開始時：手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、疾風のノジェのPOWERを相手のターン終了時まで＋2し、ターン終了時までデコイ効果（相手はこのカードしか攻撃できない）を得られます。発動しますか？");
 if(goNo && abHandCount(1-p)>=1 && !G.over){
 fxNote(1-p,"s1-noje");
 await playFxFlash(m.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札のA・Bのカードを墓地へ送ってPOWER＋2する */
@@ -16242,7 +16339,7 @@ const paidNo=await payABHandToGrave(1-p,"疾風のノジェ：墓地へ送る手
 if(paidNo && !G.over && findOnField(1-p, m.uid)){
 op.tempAdd[m.uid]=(op.tempAdd[m.uid]||0)+2;
 m.nojeDecoy=true; /* デコイ：ターン終了時まで相手の攻撃を引きつける（演出はジークフリートと同じ菱形＋SE。ターン終了時のクリーンアップで消える） */
-log("疾風のノジェの効果：手札にあるカード名に「A・B」と記載されたカードを1枚墓地へ送り、自身のPOWER＋2（相手のターン終了時まで）。ターン終了時までデコイ効果を得た（相手はこのカードしか攻撃できない）。");
+log("疾風のノジェの効果：手札にある『Ａ・Ｂ』カードを1枚墓地へ送り、自身のPOWER＋2（相手のターン終了時まで）。ターン終了時までデコイ効果を得た（相手はこのカードしか攻撃できない）。");
 render(); addPowerFloat(m.uid, 2); playBuffShakeBlue(m.uid); /* POWERアップ発動：ノジェは赤ではなく青く光って小刻みに震える（上昇SEは addPowerFloat 側で鳴る） */
 }
 }
@@ -16990,7 +17087,7 @@ if(detailState){ closeDetail(); return true; } /* カードでない場所：開
 return false;
 }
 function onTap(act, ds){
-/* 解説ウィンドウの表示側：タップしたカードがある盤面の反対側に出す（手札は常に自分のカードとして扱う） */
+/* noticeSide の更新（互換のため保持。解説ウィンドウの位置は相手のマナゾーンとフィールドゾーンの中間で固定） */
 if(act==="hand") noticeSide=0;
 else if(ds && ds.side!=null && ds.side!=="") noticeSide=+ds.side;
 if(narrQueue) return; /* チュートリアルのナレーション表示中は、ウィンドウ外のタップを全て無効化する */
@@ -17146,6 +17243,8 @@ return;
 }
 }
 let graveViewList=[]; /* 墓地ビューで表示中のカード（タップで詳細を開くために保持） */
+let graveViewSide=0; /* 墓地ビューで表示中の側 */
+let graveViewSig=""; /* 表示中の一覧の内容署名（墓地の中身が変わった時だけ作り直す） */
 /* 墓地スロットのタップ：自分の墓地は従来通り一覧（墓地ビュー）を開く。
    相手（CPU）の墓地一覧は覗けないため一覧は開かず、盤面に見えている墓地トップの
    カード詳細だけを従来通り開く（墓地が空なら何もしない） */
@@ -17155,16 +17254,35 @@ if(!G) return;
 const t=topGrave(1);
 if(t) showDetailCard(1, t, false, true);
 }
-function openGrave(side){
-if(!G) return;
-if(side!==0) return; /* 相手の墓地一覧は開けない（保険：呼び出し側でも振り分け済み） */
+/* 墓地一覧の中身を作る。対戦画面は隠さず、半透明オーバーレイとして上に
+   重ねるため、背景を通して対戦の進行が見える */
+function buildGraveView(side){
 const pl=G.players[side];
 $("#graveTitle").textContent=(side===0?"あなた":"CPU")+"の墓地（"+pl.grave.length+"枚）";
 const list=[...pl.grave].reverse();
 graveViewList=list;
+graveViewSig=side+":"+list.map(c=>c.uid).join(",");
 $("#graveList").innerHTML=list.length? list.map((c,i)=>'<button type="button" class="grave-item'+(i===0?" is-top":"")+'" data-grave-idx="'+i+'" aria-label="'+esc(DEF[c.def].name)+'の詳細"><img src="assets/'+c.def+'.jpg" alt="'+esc(DEF[c.def].name)+'"><div>'+esc(DEF[c.def].name)+'<br>R'+DEF[c.def].rank+"／P"+DEF[c.def].power+"<br>"+LB+GRAVE_NAME[DEF[c.def].grave[0]]+RB+(DEF[c.def].grave[0]==="boost"?'<span class="mod-plus">＋'+DEF[c.def].grave[1]+'</span>':DEF[c.def].grave[0]==="weak"?'<span class="mod-minus">－'+DEF[c.def].grave[1]+'</span>':"")+"</div></button>").join(""): "<p>墓地は空です。</p>";
 $("#graveList").querySelectorAll("[data-grave-idx]").forEach(el=>{ el.onclick=()=>{ const c=graveViewList[+el.dataset.graveIdx]; if(c) showDetailCard(side, c, false, true); }; });
-$("#game").style.display="none"; $("#graveview").style.display="block"; window.scrollTo(0,0);
+}
+function openGrave(side){
+if(!G) return;
+if(side!==0) return; /* 相手の墓地一覧は開けない（保険：呼び出し側でも振り分け済み） */
+graveViewSide=side;
+buildGraveView(side);
+const gv=$("#graveview"); gv.style.display="block"; gv.scrollTop=0;
+}
+/* 墓地一覧を開いている間に裏で対戦が進み、墓地の中身が変わったら一覧も
+   追従させる（render のたびに呼ばれるが、内容が同じ間は何もしない。
+   作り直す時はスクロール位置を保つ） */
+function refreshGraveViewIfOpen(){
+if(!G) return;
+const gv=$("#graveview"); if(!gv || gv.style.display!=="block") return;
+const sig=graveViewSide+":"+[...G.players[graveViewSide].grave].reverse().map(c=>c.uid).join(",");
+if(sig===graveViewSig) return;
+const st=gv.scrollTop;
+buildGraveView(graveViewSide);
+gv.scrollTop=st;
 }
 $("#graveBack").onclick=()=>{ playSe("decide"); $("#graveview").style.display="none"; if(G) $("#game").style.display="flex"; else $("#setup").style.display="block";};
 /* ============ LOG WINDOW ============ */
@@ -17186,7 +17304,7 @@ if(tutor){ tutor=null; if(narrQueue){ const q=narrQueue; narrQueue=null; q.res()
 document.body.classList.remove("tut-on");
 playSe("cancel"); /* キャンセル音：タイトルに戻る */
 fadeOutBattleBgm(); /* 対戦BGM：対戦を中断してタイトルへ戻るので止める */
-hidePromptModal(); hideResult(); closeDetailSilent(); hideNotice();
+hidePromptModal(); hideResult(); closeDetailSilent(); hideNotice(); clearFxNote();
 mode=null; armedAtk=null; sel=null; busy=false;
 if(G){ G.over=true; } /* 進行中の処理は G.over のチェックで順次停止する */
 clearDefeatFx();
@@ -17256,7 +17374,7 @@ else if(!cpuKey||cpuKey==="random"||!DECKS[cpuKey]){ const cpuDeckOptions=["A","
 G={ players:[newPlayer(SET.deck), newPlayer(cpuKey)],
 turn:0, phase:"setup", round:1, turnsTaken:0, over:false, winner:null, log:[], nullGrave:false,
 firstTurnSkip:true, diff:SET.diff, statusMsg:"", statusSub:"", tutor:!!isTutorial};
-armedAtk=null; sel=null; detailState=null; hideResult(); hideNotice(); clearDefeatFx(); lifeFlashSide=null; finalFlashSide=null; shieldFlashSide=null; godBlockFlashSide=null; godMillGuardSide=-1; shieldFlashToken++; godBlockFlashToken++; finalFlashToken++; for(const fk in flashFx) clearTimeout(flashFx[fk].timer); flashFx={}; document.querySelectorAll(".final-burst-layer").forEach(e=>e.remove()); document.querySelectorAll(".spider-thread-layer,.spider-web-layer,.godtree-root-layer,.godtree-roots-layer,.night-chain-layer,.night-chain-wrap-layer,.puni-jelly-layer,.rabbit-hammer-layer,.shark-splash-layer").forEach(e=>e.remove()); manaFlash=null; manaGraveFlash=null; doomedGlow={}; puniGuardGlow={}; statueGuardGlow={}; faceDownUids.clear(); diamondT0={}; diamondShown={}; resurrectGlow=null; alvinSword=null; reverseSeOn=false; prevNullGrave=false; graveCoverFx=null; millGlowUids={}; numanushiVibeUid=null; godtreeMatState=null; animariaBgOn=false; stopAnimariaMillLoopSe(); stopNumanushiSe(); document.querySelectorAll(".numanushi-smoke-layer").forEach(e=>e.remove()); clearBattlePwOverride(); document.querySelectorAll(".animaria-wave-layer").forEach(e=>e.remove()); document.querySelectorAll(".direct-hit-fx").forEach(e=>e.remove()); document.querySelectorAll(".gandum-ball-fly").forEach(e=>e.remove()); document.querySelectorAll(".board.direct-hit").forEach(e=>e.classList.remove("direct-hit")); document.querySelectorAll("#game.screen-shake").forEach(e=>e.classList.remove("screen-shake","fast")); document.querySelectorAll(".leo-absorb-layer,.leo-absorb-orb,.leo-absorb-glow").forEach(e=>e.remove()); kongAloneState={0:false,1:false}; siegAuraState={0:{sg:false,sl:false},1:{sg:false,sl:false}}; document.querySelectorAll(".kong-wave-layer,.ark-bolt-layer,.demise-flame-layer,.demise-wave-layer,.orca-laser-layer,.orca-laser-glow,.gorzark-laser-layer,.gorzark-laser-glow,.risen-wave-layer,.risen-wave-glow,.risen-wave-simple").forEach(e=>e.remove());
+armedAtk=null; sel=null; detailState=null; hideResult(); hideNotice(); clearFxNote(); clearDefeatFx(); lifeFlashSide=null; finalFlashSide=null; shieldFlashSide=null; godBlockFlashSide=null; godMillGuardSide=-1; shieldFlashToken++; godBlockFlashToken++; finalFlashToken++; for(const fk in flashFx) clearTimeout(flashFx[fk].timer); flashFx={}; document.querySelectorAll(".final-burst-layer").forEach(e=>e.remove()); document.querySelectorAll(".spider-thread-layer,.spider-web-layer,.godtree-root-layer,.godtree-roots-layer,.night-chain-layer,.night-chain-wrap-layer,.puni-jelly-layer,.rabbit-hammer-layer,.shark-splash-layer").forEach(e=>e.remove()); manaFlash=null; manaGraveFlash=null; doomedGlow={}; puniGuardGlow={}; statueGuardGlow={}; faceDownUids.clear(); diamondT0={}; diamondShown={}; resurrectGlow=null; alvinSword=null; reverseSeOn=false; prevNullGrave=false; graveCoverFx=null; millGlowUids={}; numanushiVibeUid=null; godtreeMatState=null; animariaBgOn=false; stopAnimariaMillLoopSe(); stopNumanushiSe(); document.querySelectorAll(".numanushi-smoke-layer").forEach(e=>e.remove()); clearBattlePwOverride(); document.querySelectorAll(".animaria-wave-layer").forEach(e=>e.remove()); document.querySelectorAll(".direct-hit-fx").forEach(e=>e.remove()); document.querySelectorAll(".gandum-ball-fly").forEach(e=>e.remove()); document.querySelectorAll(".board.direct-hit").forEach(e=>e.classList.remove("direct-hit")); document.querySelectorAll("#game.screen-shake").forEach(e=>e.classList.remove("screen-shake","fast")); document.querySelectorAll(".leo-absorb-layer,.leo-absorb-orb,.leo-absorb-glow").forEach(e=>e.remove()); kongAloneState={0:false,1:false}; siegAuraState={0:{sg:false,sl:false},1:{sg:false,sl:false}}; document.querySelectorAll(".kong-wave-layer,.ark-bolt-layer,.demise-flame-layer,.demise-wave-layer,.orca-laser-layer,.orca-laser-glow,.gorzark-laser-layer,.gorzark-laser-glow,.risen-wave-layer,.risen-wave-glow,.risen-wave-simple").forEach(e=>e.remove());
 const dm=$("#detailModal"); if(dm) dm.classList.remove("on");
 hideArtZoomNow();
 hidePromptModal();
@@ -17264,7 +17382,7 @@ tutor = isTutorial? {stage:"intro", adv:false}: null;
 if(isTutorial) rigTutorialDecks();
 lastCpuKey=G.players[1].deckKey; /* この対戦で実際に戦うCPUデッキを記録（結果画面の「もう一度対戦」用） */
 artPreloadBattleDecks(); /* 両デッキのイラストを最優先で先読みし、ドロー／ダメージでカードが移動する時にイラストが空欄にならないようにする */
-$("#setup").style.display="none"; $("#howto").style.display="none"; $("#cardlist").style.display="none";
+$("#setup").style.display="none"; $("#howto").style.display="none"; $("#cardlist").style.display="none"; $("#graveview").style.display="none";
 $("#game").style.display="flex"; window.scrollTo(0,0);
 log("対戦開始：あなた＝"+DECKS[SET.deck].name+"／CPU＝"+DECKS[G.players[1].deckKey].name);
 /* 対戦BGM：テーマ曲の選定（設定ページ）で決まるデッキ（A＝Blazing Beast、B＝Blizzard Kingdom、C＝Babylon Arts、D＝Mystic Grove、E＝Nocturne Dread、F＝オリジナルデッキ専用曲）
@@ -19319,7 +19437,7 @@ async function netStartGame(myKey, oppKey){
   G={ players:[newPlayer(myKey), newPlayer(oppKey)],
     turn:0, phase:"setup", round:1, turnsTaken:0, over:false, winner:null, log:[], nullGrave:false,
     firstTurnSkip:true, diff:"normal", statusMsg:"", statusSub:"", tutor:false };
-  armedAtk=null; sel=null; detailState=null; hideResult(); hideNotice(); clearDefeatFx();
+  armedAtk=null; sel=null; detailState=null; hideResult(); hideNotice(); clearFxNote(); clearDefeatFx();
   lifeFlashSide=null; finalFlashSide=null; shieldFlashSide=null; godBlockFlashSide=null; godMillGuardSide=-1; shieldFlashToken++; godBlockFlashToken++; finalFlashToken++;
   for(var fk in flashFx) clearTimeout(flashFx[fk].timer);
   flashFx={};
@@ -19345,6 +19463,7 @@ async function netStartGame(myKey, oppKey){
   var hw=$("#howto"); if(hw) hw.style.display="none";
   var cl=$("#cardlist"); if(cl) cl.style.display="none";
   var op=$("#onlinePage"); if(op) op.style.display="none";
+  var gv=$("#graveview"); if(gv) gv.style.display="none";
   $("#game").style.display="flex";
   window.scrollTo(0,0);
   log("対戦開始：あなた＝"+DECKS[myKey].name+"／相手＝"+DECKS[oppKey].name);
@@ -19616,7 +19735,7 @@ function enterGuestScreen(myKey, oppKey){
   var gm=$("#game"); if(gm) gm.style.display="flex";
   window.scrollTo(0,0);
   try{ fadeOutTitleBgm(); }catch(e){}
-  hideResult(); hideNotice(); closeDetailSilent(); clearDefeatFx();
+  hideResult(); hideNotice(); clearFxNote(); closeDetailSilent(); clearDefeatFx();
   G=guestBlankG(myKey, oppKey);
   busy=true; /* ゲスト側は問い合わせUI以外で盤面を操作させない */
   render();
