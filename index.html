@@ -12024,7 +12024,7 @@ if(g[0]==="life"){
 const pl=G.players[p], cost=g[1], backN=cost*2;
 if(manaCount(p)>=cost && pl.grave.length>=1){
 let use;
-if(p===1&&!isRemoteSeat(p)){ use = G.diff==="easy"? (pl.deck.length<=15 || manaCount(p)>=3): cpuGraveTriggerDecision(p,t); } /* CPU：デッキ残量・マナの温存先（大型召喚の計画）と比べて戻すか決める */
+if(p===1&&!isRemoteSeat(p)){ use = cpuGraveTriggerDecision(p,t); } /* CPU：デッキ残量と比べて戻すか決める（弱いは損得を見ず、普通は時々反転し、強いはマナ温存先まで読む） */
 else use = (await askChoice(p,LB+"ライフ・ゲイン"+RB+DEF[t.def].name,"マナカード"+cost+"枚を消費して、墓地の底にあるカードを"+backN+"枚、1枚ずつ順番にデッキの底へ戻しますか？（墓地"+pl.grave.length+"枚／デッキ残り"+pl.deck.length+"枚）",
 [{label:"マナ"+cost+"枚を消費して"+backN+"枚戻す", value:"yes", cls:"primary small"},{label:"戻さない", value:"no", cls:"small"}])==="yes");
 if(use &&!G.over){
@@ -12160,7 +12160,7 @@ const v=await askChoice(p,"茨纏いの荒神の効果","リザレクション�
 foes.map(m=>({label:DEF[m.def].name+"（POWER "+effPower(1-p,m)+"）を破壊", value:m.uid})).concat([{label:"破壊しない", value:-1, cls:"small"}]));
 if(v!==-1) target=foes.find(m=>m.uid===v)||null;
 } else {
-target=cpuBestDestroyTarget(p,foes);
+target=cpuChooseDestroyTarget(p,foes);
 }
 if(target && findOnField(1-p, target.uid)){
 fxNote(p,"aragami");
@@ -12686,29 +12686,33 @@ default: break;
 if(isSetDownCapable(c)&&foes.length) v+=1.1; /* 裏側で構える受け効果 */
 return v;
 }
-function cpuPickCosts(p, need, targetInst){
+function cpuPickCosts(p, need, targetInst, forReal){
 const pl=G.players[p];
 /* コストの組み合わせを全て比べ、失う価値（場のモンスター＋マナカード）が
    最も小さい払い方を選ぶ。フィールド満杯の場合は枠を空けるため
-   モンスターを最低1体含める。マナカードは価値の低いものから払う */
+   モンスターを最低1体含める。マナカードは価値の低いものから払う。
+   実際に支払う時（forReal）だけ、弱いは顕著に・普通は控えめに、
+   大事なモンスターやマナカードをコストにしてしまうミスをする
+   （召喚候補の評価中は最善の払い方で見積もるため、評価自体はぶれない） */
 const options=[];
 pl.field.forEach((m,i)=>{ if(m) options.push({kind:"field", idx:i, loss:fieldMonsterValue(p,m)}); });
 pl.mana.forEach((m,i)=>{ if(m) options.push({kind:"mana", idx:i, loss:1.5+cpuManaCardValue(p,m)*.35}); });
 if(options.length<need) return null;
 const minField=fieldList(p).length>=3? 1: 0;
-let chosen=null, bestLoss=Infinity;
+const combos=[];
 const combo=[];
 const search=(start)=>{
 if(combo.length===need){
 if(combo.filter(x=>x.kind==="field").length<minField) return;
-const loss=combo.reduce((s,x)=>s+x.loss,0);
-if(loss<bestLoss){ bestLoss=loss; chosen=combo.map(x=>({kind:x.kind, idx:x.idx})); }
+combos.push({picks:combo.map(x=>({kind:x.kind, idx:x.idx})), loss:combo.reduce((s,x)=>s+x.loss,0)});
 return;
 }
 for(let i=start;i<options.length;i++){ combo.push(options[i]); search(i+1); combo.pop(); }
 };
 search(0);
-if(!chosen) return null;
+if(!combos.length) return null;
+combos.sort((a,b)=>a.loss-b.loss);
+let chosen=combos[0].picks;
 /* ---- 戦略判定：場のモンスターをコストに使う場合、その犠牲に見合う召喚でなければ払わない ----
    特に「苦労して立てた高RANKをリリースして格下（低RANK）を立てる」ような格下げ召喚は行わない。
    マナだけで払える場合は場を一切崩さないので、そのまま通す。 */
@@ -12733,6 +12737,7 @@ const spaceBonus = fieldList(p).length>=3? 1.5: 0;
 if(targetVal + spaceBonus < sacVal + margin) return null;
 }
 }
+if(forReal&&combos.length>=2) chosen=cpuMistakePick(combos, "costPick", p).picks;
 return chosen;
 }
 async function applyCosts(p, picks, silentSummonSe){
@@ -12801,7 +12806,7 @@ const foeFieldNow=fieldList(0).length>0;
 /* 追走者／アムネシアは裏側ならコストなしのため、ダイレクトで決着する
    場面以外は伏せてコストを温存し、受け効果も構える */
 const freeSet=SETDOWN_FREE_FX.indexOf(d.fx)>=0&&!( !foeFieldNow&&d.power>=G.players[0].deck.length );
-opts.setDown=G.diff==="easy"? (foeFieldNow&&Math.random()<0.6): (foeFieldNow||freeSet);
+opts.setDown=G.diff==="easy"? Math.random()<0.5: cpuFlipDecision(foeFieldNow||freeSet, "effectPick"); /* 弱いは表裏をほぼ当てずっぽうに、普通は時々間違える */
 }
 const setDownFree = !!opts.setDown && SETDOWN_FREE_FX.indexOf(d.fx)>=0;
 if(!opts.free && !setDownFree &&!summonCostFree(p, inst) && d.rank>0){
@@ -12809,7 +12814,7 @@ if(!opts.free && !setDownFree &&!summonCostFree(p, inst) && d.rank>0){
 const fieldFull=fieldList(p).length>=3;
 let picks=null;
 if(p===0){ picks=await chooseCostsHuman(d.rank, true, fieldFull?1:0); if(!picks) { render(); return false;}}
-else { picks=cpuPickCosts(p, d.rank, inst); if(!picks) return false;}
+else { picks=cpuPickCosts(p, d.rank, inst, true); if(!picks) return false;}
 /* 創造神アニマリアのコストはフィールド3体＋マナ3枚の全てでなければならない
    （オンライン対戦でゲストが選んだコストも含め、支払う前にここで検証する） */
 if(d.fx==="s1-god" && !(picks.length===6 && picks.filter(pk=>pk.kind==="field").length===3 && picks.filter(pk=>pk.kind==="mana").length===3)){ render(); return false; }
@@ -13015,10 +13020,13 @@ return (typeof v==="number")? v: -1;
 let cpuList=list;
 if(p===1&&!isRemoteSeat(p)&&G.diff==="easy"){ cpuList=list.filter(x=>DEF[x.c.def].rank<=1); if(!cpuList.length) return -1; }
 /* POWERだけでなく、マナから召喚された時の効果・後払いミル・リバース下の
-   強さまで含めて選ぶ。ミルでデッキが尽きる候補は選ばない */
+   強さまで含めて選ぶ。ミルでデッキが尽きる候補は選ばない。
+   弱いは顕著に、普通は控えめに、弱い候補を選んだり召喚自体を見送ったりする */
 const sorted=[...cpuList].sort((a,b)=>cpuManaSummonScore(p,b.c)-cpuManaSummonScore(p,a.c));
-if(allowSkip&&G.diff!=="easy"&&cpuManaSummonScore(p,sorted[0].c)<-20) return -1;
-return sorted[0].i;
+const viableMana=sorted.filter(x=>cpuManaSummonScore(p,x.c)>-20);
+if(!viableMana.length) return -1;
+if(allowSkip&&cpuRollMistake("manaSummonSkip")) return -1;
+return cpuMistakePick(viableMana, "manaSummon", p).i;
 }
 /* 手札にある【マナ・ソウル】の墓地効果を持ったカード1枚を墓地トップへ送る（インプ用）。
    送るかどうかは任意：プレイヤーは一覧から選ぶ（送らない選択あり）、CPUは最も価値の低い候補を送る。
@@ -13036,7 +13044,7 @@ if(v==null||v<0) return false;
 pick=targets.find(x=>x.i===v)||null;
 if(!pick) return false;
 } else {
-pick=[...targets].sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c))[0];
+pick=cpuMistakePick([...targets].sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p);
 }
 const hi=pl.hand.findIndex(c=>c.uid===pick.c.uid); if(hi<0) return false;
 const hr=handRectOf(p, hi);
@@ -13076,7 +13084,7 @@ if(G.over||!findOnField(p, inst.uid)) return;
 if(!pl.mana.some(canGenericEffectSummon)||fieldList(p).length>=3) return;
 let go;
 if(p===0||isRemoteSeat(p)) go=await askYesNo(p,"センチネル・ゴーレムの効果","自分のマナゾーンにセットされているカード1枚をモンスターとして召喚しますか？（召喚したカードはターン終了時に破壊されます）");
-else go = G.diff==="easy"? Math.random()<.6: true;
+else go = G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate"): cpuFlipDecision(true, "yesNoFlip");
 if(!go||G.over||!findOnField(p, inst.uid)) return;
 fxNote(p,"sentinel");
 await playFxFlash(inst.uid); /* 固有効果の発動フラッシュ（2回）→その後に召喚するカードを選ぶ */
@@ -13237,7 +13245,7 @@ if(p===0||isRemoteSeat(p)) goE=await askYesNo(p,"エイリアン・エリート�
 else goE = Math.max.apply(null, foesE.map(m=>effPower(1-p,m)))>=2 || G.diff==="hard";
 if(!goE||G.over||!findOnField(p, inst.uid)) return;
 const foesE2=destroyableFoes(p); if(!foesE2.length) return;
-let targetE=cpuBestDestroyTarget(p,foesE2);
+let targetE=cpuChooseDestroyTarget(p,foesE2);
 if((p===0||isRemoteSeat(p))&&foesE2.length>1){
 const v=await askChoice(p,"エイリアン・エリート：破壊するモンスター","破壊する相手モンスター1体を選んでください。",
 foesE2.map(m=>({label:DEF[m.def].name+"（POWER "+effPower(1-p,m)+"）を破壊", value:m.uid})));
@@ -13258,7 +13266,7 @@ const v=await askChoice(p, title, "墓地へ送る手札のカードを1枚選�
 pl.hand.map((c,i)=>({label:DEF[c.def].name+"（R"+DEF[c.def].rank+"/P"+DEF[c.def].power+"）", sub:"墓地効果："+LB+graveLabel(DEF[c.def].grave)+RB, value:i})).concat([{label:"送らない", value:-1, cls:"small"}]));
 di=(typeof v==="number")? v: -1;
 } else {
-di=pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c))[0].i;
+di=cpuMistakePick(pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p).i;
 }
 if(di<0) return false;
 const hr=handRectOf(p, di);
@@ -13309,7 +13317,7 @@ else goM = Math.max.apply(null, foesM.map(m=>effPower(1-p,m)))>=3 || G.diff==="h
 if(goM && !G.over && findOnField(p, inst.uid)){
 const foesM2=destroyableFoes(p);
 if(foesM2.length){
-let targetM=cpuBestDestroyTarget(p,foesM2);
+let targetM=cpuChooseDestroyTarget(p,foesM2);
 if((p===0||isRemoteSeat(p))&&foesM2.length>1){
 const v=await askChoice(p,"ミノタウロス・レイジ：破壊するモンスター","破壊する相手のモンスター1体を選んでください。",
 foesM2.map(m=>({label:DEF[m.def].name+"（POWER "+effPower(1-p,m)+"）を破壊", value:m.uid})));
@@ -13364,7 +13372,7 @@ if(p===0||isRemoteSeat(p)){
 const v=await askChoice(p, title+"：召喚するカード", "『"+partnerName+"』をどこから召喚しますか？",
 [{label:"手札の『"+partnerName+"』を召喚", value:"hand"}, {label:"墓地の『"+partnerName+"』を召喚", value:"grave"}]);
 from=(v==="grave")? "grave": "hand";
-} else from="grave"; /* CPU：手札を温存するため墓地を優先する */
+} else from=cpuRollMistake("partnerPick")? "hand": "grave"; /* CPU：手札を温存するため墓地を優先するが、弱い・普通は手札から出してしまうミスをする */
 } else from= inHand? "hand": "grave";
 if(from==="hand"){
 const hi=pl.hand.findIndex(c=>c.def===partnerDef); if(hi<0) return;
@@ -13403,11 +13411,12 @@ if(d.fx==="s1-night"){
 const foePlN=G.players[1-p];
 const targetsN=fieldList(1-p).filter(m=>!oppFxImmune(1-p, m));
 if(targetsN.length && foePlN.mana.indexOf(null)>=0 && findOnField(p, inst.uid)){
-const nightBest=[...targetsN].sort((a,b)=>(foeThreatValue(p,b)-cpuManaCardValue(1-p,b)*.6)-(foeThreatValue(p,a)-cpuManaCardValue(1-p,a)*.6))[0];
+const nightSorted=[...targetsN].sort((a,b)=>(foeThreatValue(p,b)-cpuManaCardValue(1-p,b)*.6)-(foeThreatValue(p,a)-cpuManaCardValue(1-p,a)*.6));
+const nightBest=nightSorted[0];
 const goN=(p===0||isRemoteSeat(p))? await askYesNo(p,"ナイト・ブリンガーの効果","相手フィールドゾーンのカード1枚を選んで、相手の空いているマナゾーンにマナカードとしてセットしますか？")
-: (G.diff==="easy"||foeThreatValue(p,nightBest)-cpuManaNeedValue(1-p)*1.1>(G.diff==="hard"? 2.2: 1.2));
+: (G.diff==="easy"||cpuFlipDecision(foeThreatValue(p,nightBest)-cpuManaNeedValue(1-p)*1.1>(G.diff==="hard"? 2.2: .2), "yesNoFlip"));
 if(goN && findOnField(p, inst.uid) && foePlN.mana.indexOf(null)>=0){
-let targetN=nightBest;
+let targetN=cpuMistakePick(nightSorted, "destroyTarget", p);
 if((p===0||isRemoteSeat(p))&&targetsN.length>1){
 const v=await askChoice(p,"ナイト・ブリンガー：セットするモンスター","相手の空いているマナゾーンにマナカードとしてセットする、相手モンスター1体を選んでください。",
 targetsN.map(m=>({label:DEF[m.def].name+"（POWER "+effPower(1-p,m)+"）をセット", value:m.uid})));
@@ -13543,7 +13552,7 @@ pickAr=(vAr==="bottom")? "bottom": "top";
    解除し、そうでなければトップを残して底のカードを戻す */
 const arTopScore=-cpuTopContinuousValue(p,topAr)+cpuKeepValue(p,topAr)*.15;
 const arBotScore=cpuKeepValue(p,botAr)*.15;
-pickAr= arTopScore>arBotScore? "top": "bottom";
+pickAr= cpuFlipDecision(arTopScore>arBotScore, "graveSwapFlip")? "top": "bottom"; /* 弱い・普通：戻すべきでない墓地トップを戻して良い常時効果を消してしまう等 */
 }
 if(pickAr && pl.grave.length){
 const bcAr= pickAr==="top"? pl.grave.pop(): pl.grave.shift();
@@ -13576,7 +13585,7 @@ if(tutor && tutor.stage==="koboldFx" && v>=0){ tutor.stage="postKobold"; await t
 } else {
 const kobBest=[...targets].sort((a,b)=>(cpuGraveTopGain(p,b.c)-cpuKeepValue(p,b.c)*.8)-(cpuGraveTopGain(p,a.c)-cpuKeepValue(p,a.c)*.8))[0];
 const kobGain=cpuGraveTopGain(p,kobBest.c)-cpuKeepValue(p,kobBest.c)*.8;
-if(G.diff==="easy"? Math.random()<.7: kobGain>(G.diff==="hard"? .4: -.6)){ fxNote(p,"kobold"); await playFxFlash(inst.uid); const best=G.diff==="easy"? [...targets].sort((a,b)=>DEF[b.c.def].grave[1]-DEF[a.c.def].grave[1])[0]: kobBest; const hrK=handRectOf(p, best.i); const c=pl.hand.splice(best.i,1)[0]; playMillSe(); log("コボルドの効果で"+DEF[c.def].name+"を墓地トップに置いた。"); render(); await flyHandToGrave(p, hrK, c); await sendToGraveTop(p,c);}
+if(G.diff==="easy"? Math.random()<cpuMistakeRate("graveSwapRate"): cpuFlipDecision(kobGain>(G.diff==="hard"? .4: -1.4), "graveSwapFlip")){ fxNote(p,"kobold"); await playFxFlash(inst.uid); const best=cpuMistakePick([...targets].sort((a,b)=>(cpuGraveTopGain(p,b.c)-cpuKeepValue(p,b.c)*.8)-(cpuGraveTopGain(p,a.c)-cpuKeepValue(p,a.c)*.8)), "graveTopPick", p); const hrK=handRectOf(p, best.i); const c=pl.hand.splice(best.i,1)[0]; playMillSe(); log("コボルドの効果で"+DEF[c.def].name+"を墓地トップに置いた。"); render(); await flyHandToGrave(p, hrK, c); await sendToGraveTop(p,c);}
 }
 }
 if(d.fx==="summon" && inst.def==="a-buddy"){
@@ -13590,14 +13599,14 @@ if(foesB.length && pl.deck.length>2 && findOnField(p, inst.uid)){
 const maxPwB=Math.max.apply(null, foesB.map(m=>effPower(1-p,m)));
 const buddyGain=cpuDestroyScore(p,cpuBestDestroyTarget(p,foesB))-(pl.deck.length<=6? 4: pl.deck.length<=10? 2.2: 1.2);
 const go = (p===0||isRemoteSeat(p))? await askYesNo(p,"バディマウスの効果","デッキからカード2枚を墓地へ送って、相手のフィールドゾーンのモンスター1体を選んで破壊しますか？")
-: (G.diff==="easy"? (maxPwB>=2 && Math.random()<.7): buddyGain>(G.diff==="hard"? 2.4: 1.4));
+: (G.diff==="easy"? (maxPwB>=2 && Math.random()<cpuMistakeRate("yesNoYesRate")): cpuFlipDecision(buddyGain>(G.diff==="hard"? 2.4: .4), "yesNoFlip"));
 if(go){
 fxNote(p,"buddy");
 await millToGrave(p,2);
 if(!G.over){
 const foes2=destroyableFoes(p);
 if(foes2.length){
-let target=cpuBestDestroyTarget(p,foes2);
+let target=cpuChooseDestroyTarget(p,foes2);
 if((p===0||isRemoteSeat(p))&&foes2.length>1){
 const v=await askChoice(p,"バディマウス：破壊するモンスター","破壊する相手モンスター1体を選んでください。",
 foes2.map(m=>({label:DEF[m.def].name+"（POWER "+effPower(1-p,m)+"）を破壊", value:m.uid})));
@@ -13624,7 +13633,7 @@ if(d.fx==="d-spider"){
 if(pl.grave.length && manaCount(p)<3 && findOnField(p, inst.uid)){
 const topS=topGrave(p);
 const goS = (p===0||isRemoteSeat(p))? await askYesNo(p,"蓮葉の水蜘蛛の効果","自分の墓地トップの「"+DEF[topS.def].name+"」を、空いているマナゾーンにマナカードとしてセットしますか？（マナゾーンの空き"+(3-manaCount(p))+"枠）")
-: (G.diff==="easy"||cpuTopToManaGain(p)>(G.diff==="hard"? .3: -.6)); /* CPU：シールド／リバース等のトップを失う場合は見送る */
+: (G.diff==="easy"||cpuFlipDecision(cpuTopToManaGain(p)>(G.diff==="hard"? .3: -1.4), "graveSwapFlip")); /* CPU：強いはシールド／リバース等のトップを失う場合は見送るが、普通は上書きしてしまう */
 if(goS && pl.grave.length && manaCount(p)<3 && findOnField(p, inst.uid)){
 fxNote(p,"spider");
 const pwSnapS=snapshotPowers();
@@ -13684,7 +13693,7 @@ foes.map(m=>({label:DEF[m.def].name+"（POWER "+effPower(1-p,m)+"）を破壊", 
 if(v===-1){ log("リリアの効果は発動しなかった。"); }
 else target=foes.find(m=>m.uid===v)||null;
 } else {
-target=cpuBestDestroyTarget(p,foes);
+target=cpuChooseDestroyTarget(p,foes);
 }
 if(target && findOnField(1-p, target.uid)){
 fxNote(p,"lilia");
@@ -13756,7 +13765,7 @@ let goGear=true;
 if(p===0||isRemoteSeat(p)) goGear=await askYesNo(p,"ギア・メッセンジャーの効果","手札のリバース・バトルの墓地効果を持つカード1枚を墓地へ送りますか？");
 else if(G.diff!=="easy"){
 const gearBest=Math.max.apply(null, targets.map(x=>cpuGraveTopGain(p,x.c)-cpuKeepValue(p,x.c)*.8));
-goGear=gearBest>(G.diff==="hard"? .4: -.6);
+goGear=cpuFlipDecision(gearBest>(G.diff==="hard"? .4: -1.4), "graveSwapFlip");
 }
 if(!goGear){ log("ギア・メッセンジャーの効果は発動しなかった。"); }
 else {
@@ -13768,7 +13777,7 @@ const v=await askChoice(p,"ギア・メッセンジャーの効果","手札の�
 targets.map(x=>({label:DEF[x.c.def].name+"（POWER "+DEF[x.c.def].power+"）を送る", value:x.i})));
 pick=targets.find(x=>x.i===v)||pick;
 } else if(p===1&&targets.length>1){
-pick=[...targets].sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c))[0];
+pick=cpuMistakePick([...targets].sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p);
 }
 const hr= handRectOf(p, pick.i);
 const c=pl.hand.splice(pl.hand.findIndex(x=>x.uid===pick.c.uid),1)[0];
@@ -13792,7 +13801,7 @@ if(loc){
 const relicCands=pl.hand.filter(c=>DEF[c.def].rank===0);
 const goRelic = (p===0||isRemoteSeat(p))
 ? await askYesNo(p,"レリック・ファクターの効果","このカードをデッキの底に戻し、墓地の底のカード1枚もデッキの底へ戻して、手札のRANK0のカード1枚を召喚しますか？")
-: (relicCands.length>0 && (G.diff==="easy"||Math.max.apply(null,relicCands.map(c=>handCardBattleValue(p,c)))-fieldMonsterValue(p,inst)+1.6>(G.diff==="hard"? .8: -.4)));
+: (relicCands.length>0 && (G.diff==="easy"||cpuFlipDecision(Math.max.apply(null,relicCands.map(c=>handCardBattleValue(p,c)))-fieldMonsterValue(p,inst)+1.6>(G.diff==="hard"? .8: -1.2), "yesNoFlip")));
 if(!goRelic){ log("レリック・ファクターの効果は発動しなかった。"); }
 else {
 fxNote(p,"relic");
@@ -13818,7 +13827,7 @@ const v=await askChoice(p,"レリック・ファクター：召喚するカー�
 targets.map(x=>({label:DEF[x.c.def].name+"（POWER "+DEF[x.c.def].power+"）", value:x.i})));
 pick=targets.find(x=>x.i===v)||pick;
 } else if(p===1&&targets.length>1){
-pick=[...targets].sort((a,b)=>handCardBattleValue(p,b.c)-handCardBattleValue(p,a.c))[0];
+pick=cpuMistakePick([...targets].sort((a,b)=>handCardBattleValue(p,b.c)-handCardBattleValue(p,a.c)), "effectPick", p);
 }
 const hi=pl.hand.findIndex(c=>c.uid===pick.c.uid);
 if(hi>=0){ log("レリック・ファクターの効果で"+DEF[pick.c.def].name+"を召喚する。"); await doSummon(p, hi, {extra:true, free:true}); }
@@ -13849,7 +13858,7 @@ else target=targets.find(m=>m.uid===v)||null;
    相手デッキを削り切れる場合か、今弱っているモンスターを差し出せる場合にだけ発動する */
 const maxPrint=Math.max.apply(null, targets.map(m=>DEF[m.def].power));
 const weakSac=targets.some(m=>effPower(p,m)<=1 && DEF[m.def].power>=2);
-if(reverseActive() || G.players[1-p].deck.length<=maxPrint || weakSac) target=scored[0];
+if(reverseActive() || G.players[1-p].deck.length<=maxPrint || weakSac) target=cpuMistakePick(scored, "effectPick", p);
 }
 if(target){
 fxNote(p,"unicorn");
@@ -13884,7 +13893,7 @@ if(v===-1){ log("セレスティアの効果は発動しなかった。"); idx=-
 } else idx=targets[0].i;
 } else {
 /* CPUは召喚時効果と盤面まで含めて最も価値の高いRANK0を選ぶ */
-idx=[...targets].sort((a,b)=>handCardBattleValue(p,b.c)-handCardBattleValue(p,a.c))[0].i;
+idx=cpuMistakePick([...targets].sort((a,b)=>handCardBattleValue(p,b.c)-handCardBattleValue(p,a.c)), "effectPick", p).i;
 }
 if(idx!=null && idx>=0){
 const chosen=pl.hand[idx];
@@ -14097,26 +14106,22 @@ async function askBattleFx(side, title, sub, role, before, after, opts){
   const myB= role==="atk"? before.aPw: before.dPw, foeB= role==="atk"? before.dPw: before.aPw;
   const myA= role==="atk"? after.aPw: after.dPw, foeA= role==="atk"? after.dPw: after.aPw;
   const outB=battleOutcomeOf(myB,foeB,opts.rev), outA=battleOutcomeOf(myA,foeA,opts.rev);
+  let decision=false;
   if(outA>outB){
     /* 勝敗が好転するなら基本は使う。ただしコストが重い効果（トゥミオの
        『Ａ・Ｂ』2枚等）は、勝ちに届かず相打ち止まりで、しかも捨てる札の
        損失が大きい場合は見送る（強い難易度ほど厳しく見る） */
     const costValue=opts.costValue||0;
-    if(costValue>3&&outA<=0) return false;
-    if(G.diff==="hard"&&costValue>5&&outA<=0) return false;
-    return true;
-  }
-  if(opts.free){
-    if(foeA<foeB && outA>=outB) return true; /* コストなしで相手を弱くできるなら使う */
-    return false;
-  }
-  if(outB>=0) return false; /* 勝ち／相打ちが確定している戦闘ではマナを温存 */
-  if(role==="def" && outA===outB){
+    decision=!(costValue>3&&outA<=0)&&!(G.diff==="hard"&&costValue>5&&outA<=0);
+  }else if(opts.free){
+    decision=foeA<foeB && outA>=outB; /* コストなしで相手を弱くできるなら使う */
+  }else if(outB<0 && role==="def" && outA===outB){
     /* 負けは変わらないが被ダメージだけ減る場合：デッキ（ライフ）が残り少ない時だけ使う */
-    if((foeA-myA)<(foeB-myB) && G.players[side].deck.length<=6) return true;
-    return false;
+    decision=(foeA-myA)<(foeB-myB) && G.players[side].deck.length<=6;
   }
-  return false; /* 結果が変わらないなら使わない */
+  /* 弱いは顕著に、普通は控えめに、払うべきコストを払わなかったり
+     結果が変わらない戦闘でコストを払いすぎたりする。強いは反転しない */
+  return cpuFlipDecision(decision, "battleFxFlip");
 }
 /* 戦闘効果の前後POWER（同じ戦闘文脈で測る）から変化量を出し、カード上へフローティング表示する */
 function floatBattleDelta(attSide, atkInst, defSide, defInst, targetSide, targetInst, beforePw){
@@ -14135,18 +14140,19 @@ function floatBattleDelta(attSide, atkInst, defSide, defInst, targetSide, target
 async function askYonerosCount(side, title, myPw, foePw, rev){
   const avail=abHandCount(side);
   if(avail<1) return 0;
-  if(rev) return 0;
-  if(myPw>foePw) return 0; /* 既に勝っている戦闘では使わない */
+  if(rev) return cpuRollMistake("yonerosMistake")? 1: 0; /* 弱い・普通：リバース下で相手を下げて不利にしてしまう */
+  if(myPw>foePw) return cpuRollMistake("yonerosMistake")? 1: 0; /* 既に勝っている戦闘で払いすぎるミス */
   const toWin=foePw-myPw+1;
   if(toWin<=avail){
     /* 勝ちに好転する最小枚数。ただし捨てる『Ａ・Ｂ』カードの損失が
        大きい場合は、安い勝ちのために切り札を切らない */
     if(cpuHandLoss(side,x=>isABCard(x),toWin)>6&&G.diff!=="easy") return 0;
+    if(cpuRollMistake("yonerosMistake")) return Math.random()<.5? Math.max(0,toWin-1): Math.min(avail,toWin+1); /* 払い足りない／払いすぎる */
     return toWin;
   }
   const toDraw=foePw-myPw;
   if(toDraw<=avail&&cpuHandLoss(side,x=>isABCard(x),toDraw)<3) return toDraw; /* 相打ち止まりは安い時だけ */
-  return 0; /* 払っても勝敗が好転しないなら使わない */
+  return cpuRollMistake("yonerosMistake")? Math.min(avail,Math.max(1,toDraw)): 0; /* 払っても好転しないのに払ってしまう */
 }
 /* 刺客のヨネロスの効果処理（攻撃する時／攻撃を受ける時で共用）：
    手札の『Ａ・Ｂ』カードを任意の枚数墓地へ送り、送った枚数分だけ
@@ -14420,13 +14426,13 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
           const pursGain=cpuDestroyScore(defSide,cpuBestDestroyTarget(defSide,foeTargets));
           const pursSac=Math.min.apply(null, ownTargets.map(m=>fieldMonsterValue(defSide,m)-cpuGraveTopGain(defSide,m)*.8));
           goP = G.diff==="easy"? (foeTargets.some(m=>effPower(attSide, m)>=3) || outP>=0)
-              : pursGain>pursSac-(outP>=0? 3: 0)+(G.diff==="hard"? .6: 0);
+              : cpuFlipDecision(pursGain>pursSac-(outP>=0? 3: 0)+(G.diff==="hard"? .6: -1), "yesNoFlip");
         } else goP=await askYesNo(defSide,"深淵の追走者の効果","表にして、自分と相手のフィールドゾーンにあるカードを1枚ずつ選んで破壊しますか？");
       }
       if(goP && !G.over && findOnField(defSide, defInst.uid) && destroyableFoes(defSide).length){
         fxNote(defSide,"s1-pursuer");
-        let foeT=cpuBestDestroyTarget(defSide,destroyableFoes(defSide));
-        let ownT=[...fieldList(defSide)].sort((a,b)=>(fieldMonsterValue(defSide,a)-cpuGraveTopGain(defSide,a)*.8)-(fieldMonsterValue(defSide,b)-cpuGraveTopGain(defSide,b)*.8))[0];
+        let foeT=cpuChooseDestroyTarget(defSide,destroyableFoes(defSide));
+        let ownT=cpuMistakePick([...fieldList(defSide)].sort((a,b)=>(fieldMonsterValue(defSide,a)-cpuGraveTopGain(defSide,a)*.8)-(fieldMonsterValue(defSide,b)-cpuGraveTopGain(defSide,b)*.8)), "costPick", defSide);
         if(defSide===0||isRemoteSeat(defSide)){
           const fl=destroyableFoes(defSide);
           if(fl.length>1){ const v=await askChoice(defSide,"深淵の追走者：相手の破壊対象","破壊する相手モンスター1体を選んでください。", fl.map(m=>({label:DEF[m.def].name+"（POWER "+effPower(attSide, m)+"）", value:m.uid}))); foeT=fl.find(m=>m.uid===v)||foeT; }
@@ -14547,7 +14553,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
       const papLoss=m=>{ const o=battleOutcomeOf(effPower(defSide,m,{foe:atkInst}), bAP, battleReverseFor(atkInst,m)); return o<0? fieldMonsterValue(defSide,m): o===0? fieldMonsterValue(defSide,m)*.6: 0; };
       const papField=fieldList(defSide);
       const papAvg=papField.length? papField.reduce((s2,m)=>s2+papLoss(m),0)/papField.length: 99;
-      usePap= outPap<=0 && papField.length>=2 && (G.diff==="easy"? Math.random()<.6: papAvg<papLoss(defInst)-.5);
+      usePap= outPap<=0 && papField.length>=2 && (G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate"): cpuFlipDecision(papAvg<papLoss(defInst)-.5, "yesNoFlip"));
     } else {
       usePap=await askYesNo(defSide,"花霧の幻蝶パピリオの効果","自分のフィールドゾーンのカードを全て裏向きにしてシャッフルし、攻撃対象を裏向きのカードの中から選び直させますか？");
     }
@@ -14616,8 +14622,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
             const o=battleOutcomeOf(dp, ap, revL2);
             return o*10 + (o<0? -fieldMonsterValue(defSide,x.c): cpuBodyValue(defSide,x.c)*.4) - cpuKeepValue(defSide,x.c)*.3;
           };
-          pickIdx=G.diff==="easy"? [...repl].sort((a,b)=>DEF[b.c.def].power-DEF[a.c.def].power)[0].i
-                                  : [...repl].sort((a,b)=>scoreL(b)-scoreL(a))[0].i;
+          pickIdx=cpuMistakePick([...repl].sort((a,b)=>scoreL(b)-scoreL(a)), "effectPick", defSide).i; /* 弱いは顕著に、普通は控えめに、戦闘を引き継ぐ札を選び間違える */
         }
         if((defSide===0||isRemoteSeat(defSide)) && repl.length>1){
           const v=await askChoice(defSide,"ルルーの効果：出すカード","戦闘を引き継ぐRANK0カードを選んでください。",
@@ -14694,11 +14699,11 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
       }
       if(useTik && findOnField(defSide, defInst.uid)){
         fxNote(defSide,"s1-tikeshi");
-        let newTarget=[...othersT].sort((a,b)=>{
+        let newTarget=cpuMistakePick([...othersT].sort((a,b)=>{
           const aPwT2=effPower(attSide, atkInst, {foe:defInst, atk:true});
           const lossT2=m=>{ const o=battleOutcomeOf(effPower(defSide,m,{foe:atkInst}), aPwT2, battleReverseFor(atkInst,m)); return o<0? fieldMonsterValue(defSide,m)-cpuGraveTopGain(defSide,m)*.7: o===0? (fieldMonsterValue(defSide,m)-cpuGraveTopGain(defSide,m)*.7)*.7: -2; };
-          return G.diff==="easy"? effPower(defSide,b)-effPower(defSide,a): lossT2(a)-lossT2(b);
-        })[0];
+          return lossT2(a)-lossT2(b);
+        }), "effectPick", defSide); /* 弱い・普通は移し替え先を選び間違えて大事なモンスターを差し出してしまう */
         if((defSide===0||isRemoteSeat(defSide)) && othersT.length>1){
           const v=await askChoice(defSide,"隠密のティケシの効果：移し替える対象","攻撃対象を引き受ける自分のモンスターを選んでください。",
             othersT.map(m=>({label:DEF[m.def].name+"（POWER "+effPower(defSide,m)+"）", value:m.uid})));
@@ -14757,7 +14762,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
       if(defSide===1 && !isRemoteSeat(defSide)){
         const bA=effPower(attSide, atkInst, {foe:defInst, atk:true}), bD=effPower(defSide, defInst, {foe:atkInst});
         const outCrow=battleOutcomeOf(bD, bA, battleReverseFor(atkInst, defInst));
-        useCrow= outCrow<0 && (G.diff==="easy"? Math.random()<.6: fieldList(defSide).length>=2);
+        useCrow= outCrow<0 && (G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate"): cpuFlipDecision(fieldList(defSide).length>=2, "yesNoFlip"));
       } else {
         useCrow=await askYesNo(defSide,"喧騒の山烏の効果","このカードを墓地へ送り、その後、手札のカードを1枚捨てることができます。（攻撃宣言をした相手のモンスターは再び攻撃できます）発動しますか？");
       }
@@ -14786,7 +14791,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
             diCrow=(typeof v==="number")? v: -1;
           } else if(D.hand.length){
             /* CPUは、捨てることで得をする（墓地効果が強い）手札がある時だけ捨てる */
-            const crowBest=D.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(defSide,a.c)-cpuCardValue(defSide,b.c))[0];
+            const crowBest=cpuMistakePick(D.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(defSide,a.c)-cpuCardValue(defSide,b.c)), "discard", defSide);
             diCrow=(G.diff==="easy"||cpuCardValue(defSide,crowBest.c)<1.2||D.hand.length>5)? crowBest.i: -1;
           }
           if(diCrow>=0){
@@ -14821,8 +14826,8 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
         const bA=effPower(attSide, atkInst, {foe:defInst, atk:true}), bD=effPower(defSide, defInst, {foe:atkInst});
         const outDeer=battleOutcomeOf(bD, bA, battleReverseFor(atkInst, defInst));
         const deerExcess=battleReverseFor(atkInst,defInst)? 0: Math.max(0,bA-bD);
-        useDeer= outDeer<0 && (G.diff==="easy"? Math.random()<.6
-          : cpuHandLoss(defSide,null,2) < fieldMonsterValue(defSide,defInst)+deerExcess*2+(G.diff==="hard"?0:1.5));
+        useDeer= outDeer<0 && (G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate")
+          : cpuFlipDecision(cpuHandLoss(defSide,null,2) < fieldMonsterValue(defSide,defInst)+deerExcess*2+(G.diff==="hard"?0:2.5), "yesNoFlip"));
       } else {
         useDeer=await askYesNo(defSide,"渡りの豊穣鹿の効果","手札のカードを2枚墓地へ送ることで、この攻撃を無効にできます。発動しますか？");
       }
@@ -14839,7 +14844,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
               D.hand.map((c,i)=>({label:DEF[c.def].name+"（R"+DEF[c.def].rank+"/P"+DEF[c.def].power+"）", sub:"墓地効果："+LB+graveLabel(DEF[c.def].grave)+RB, value:i})));
             di=(typeof v==="number")? v: 0;
           } else if(defSide===1 && D.hand.length>1){
-            di=D.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(defSide,a.c)-cpuCardValue(defSide,b.c))[0].i;
+            di=cpuMistakePick(D.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(defSide,a.c)-cpuCardValue(defSide,b.c)), "discard", defSide).i;
           }
           const hrD= handRectOf(defSide, di);
           const dc=D.hand.splice(di,1)[0];
@@ -14880,11 +14885,11 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
     if(defSide===1 && !isRemoteSeat(defSide)){
       const bA=effPower(attSide, atkInst, {foe:defInst, atk:true}), bD=effPower(defSide, defInst, {foe:atkInst});
       const outSuc=battleOutcomeOf(bD, bA, battleReverseFor(atkInst, defInst));
-      if(G.diff==="easy") useSuc= outSuc<=0 && Math.random()<.6;
+      if(G.diff==="easy") useSuc= Math.random()<cpuMistakeRate("yesNoYesRate"); /* 勝っている戦闘でも入れ替えてしまう／負ける戦闘で見送る */
       else{
         const sucCands=D.mana.filter(canGenericEffectSummon);
         const sucBest=sucCands.length? Math.max.apply(null, sucCands.map(c=>cpuManaSummonScore(defSide,c))): -99;
-        useSuc= outSuc<=0 && sucBest>-6;
+        useSuc= cpuFlipDecision(outSuc<=0 && sucBest>(G.diff==="hard"? -6: -10), "yesNoFlip");
       }
     } else {
       useSuc=await askYesNo(defSide,"アリュール・サキュバスの効果","このカードを手札に戻し、自分のマナゾーンにセットされているカード1枚をモンスターとして召喚できます。（その後、召喚したモンスターのRANK数だけデッキの上からカードを墓地へ送ります。召喚したモンスターに対して、相手モンスターの攻撃が再開します）発動しますか？");
@@ -15024,7 +15029,7 @@ log("相打ち！ 両方破壊され、ダメージはなし。");
 if(DEF[defInst.def].fx==="gandum" && manaCount(defSide)>=1 && findOnField(defSide, defInst.uid)){
 const useGandumTie= (defSide===0||isRemoteSeat(defSide))
 ? await askYesNo(defSide,"ギャンダムの効果","マナ1枚を消費して、このカードの破壊を無効にし、戦闘終了時に攻撃モンスターを破壊しますか？")
-: (G.diff==="easy"? Math.random()<.6: !(G.diff==="hard"&&manaCount(defSide)===1&&cpuPlannedSummon(defSide)&&foeThreatValue(defSide,atkInst)<7));
+: (G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate"): cpuFlipDecision(!(G.diff==="hard"&&manaCount(defSide)===1&&cpuPlannedSummon(defSide)&&foeThreatValue(defSide,atkInst)<7), "yesNoFlip"));
 if(useGandumTie &&!G.over && findOnField(defSide, defInst.uid)){
 fxNote(defSide,"gandum");
 await payMana(defSide,1);
@@ -15115,7 +15120,7 @@ clearDoomed();
     /* CPU：超過ダメージは回避しても受けても同じで、回避すれば反撃で攻撃側を破壊できるため、原則必ず発動する（弱い難易度のみ時々見送る） */
  const useGandum= (loserSide===0||isRemoteSeat(loserSide))
 ? await askYesNo(loserSide,"ギャンダムの効果","マナ1枚を消費して、このカードの破壊を無効にし、戦闘終了時に攻撃モンスターを破壊しますか？")
-      : (G.diff==="easy"? Math.random()<.6: !(G.diff==="hard"&&manaCount(loserSide)===1&&cpuPlannedSummon(loserSide)&&foeThreatValue(loserSide,atkInst)<7));
+      : (G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate"): cpuFlipDecision(!(G.diff==="hard"&&manaCount(loserSide)===1&&cpuPlannedSummon(loserSide)&&foeThreatValue(loserSide,atkInst)<7), "yesNoFlip"));
     if(useGandum){
       fxNote(loserSide,"gandum");
       await payMana(loserSide,1);
@@ -15232,7 +15237,7 @@ if(d.fx==="tiger" && wasAttacker && manaCount(p)>=1 && findOnField(p, winnerInst
     if(targetsF.length){
       const maxPwF=Math.max.apply(null, targetsF.map(x=>DEF[x.c.def].power));
       const goF = (p===0||isRemoteSeat(p))? await askYesNo(p,"ブレイズファルコンの効果","このカードを手札に戻して、手札にあるブレイズファルコン以外のRANK0モンスターを召喚しますか？")
-        : (G.diff==="easy"? Math.random()<.5: (maxPwF>=2 || Math.random()<.4));
+        : (G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate"): cpuFlipDecision(maxPwF>=2 || Math.random()<.4, "yesNoFlip"));
       if(goF && findOnField(p, winnerInst.uid)){
         fxNote(p,"falcon");
         const locF=findOnField(p, winnerInst.uid);
@@ -15253,7 +15258,7 @@ if(d.fx==="tiger" && wasAttacker && manaCount(p)>=1 && findOnField(p, winnerInst
         await flyCard(frF, rectOfEl(handElF), p===0? "assets/"+winnerInst.def+".jpg": "assets/img/img-27086c.jpg", p===0? {}: {back:true});
         const targets2=pl.hand.map((c,i)=>({c,i})).filter(x=>DEF[x.c.def].rank===0 && x.c.def!=="a-falcon");
         if(targets2.length && fieldList(p).length<3){
-          let pickF=[...targets2].sort((a,b)=>handCardBattleValue(p,b.c)-handCardBattleValue(p,a.c))[0];
+          let pickF=cpuMistakePick([...targets2].sort((a,b)=>handCardBattleValue(p,b.c)-handCardBattleValue(p,a.c)), "effectPick", p);
           if((p===0||isRemoteSeat(p))&&targets2.length>1){
             const v=await askChoice(p,"ブレイズファルコン：召喚するカード","手札にあるブレイズファルコン以外のRANK0モンスター1体を選んで召喚してください。",
               targets2.map(x=>({label:DEF[x.c.def].name+"（POWER "+DEF[x.c.def].power+"）", value:x.i})));
@@ -15488,8 +15493,8 @@ async function destroyMonster(p, inst, ctx){
     } else {
       /* CPU：手札2枚の損失と、守るモンスターの価値（墓地トップに置かれる
          得を差し引いたもの）を比べて発動する */
-      useVz=G.diff==="easy"? ((DEF[inst.def].power>=2||pl.hand.length>=3)&&Math.random()<.6)
-        : cpuHandLoss(p,null,2) < fieldMonsterValue(p,inst)-cpuGraveTopGain(p,inst)*.7+(G.diff==="hard"?0:1.2);
+      useVz=G.diff==="easy"? ((DEF[inst.def].power>=2||pl.hand.length>=3)&&Math.random()<cpuMistakeRate("yesNoYesRate"))
+        : cpuFlipDecision(cpuHandLoss(p,null,2) < fieldMonsterValue(p,inst)-cpuGraveTopGain(p,inst)*.7+(G.diff==="hard"?0:2.2), "yesNoFlip");
     }
     if(useVz && pl.hand.length>=2 && findOnField(p, inst.uid)){
       fxNote(p,"valzard");
@@ -15507,7 +15512,7 @@ async function destroyMonster(p, inst, ctx){
           diVz=(typeof v==="number")? v: 0;
         } else if(p===1 && pl.hand.length>1){
           /* CPUは最も価値の低い手札を捨てる */
-          diVz=pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c))[0].i;
+          diVz=cpuMistakePick(pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p).i;
         }
         const hrVz=handRectOf(p, diVz);
         const dcVz=pl.hand.splice(diVz,1)[0];
@@ -15646,7 +15651,7 @@ async function destroyMonster(p, inst, ctx){
               pick=targets.find(x=>x.i===v)||pick;
             } else if(p===1&&targets.length>1){
               /* CPUは場での価値が最も高いRANK0を墓地から召喚する */
-              pick=[...targets].sort((a,b)=>handCardBattleValue(p,b.c)-handCardBattleValue(p,a.c))[0];
+              pick=cpuMistakePick([...targets].sort((a,b)=>handCardBattleValue(p,b.c)-handCardBattleValue(p,a.c)), "effectPick", p);
             }
             const gi=pl.grave.findIndex(c=>c.uid===pick.c.uid);
             const cur=findOnField(p, inst.uid);
@@ -15781,7 +15786,7 @@ if(!idxs.length) return false;
 let pick=idxs[idxs.length-1];
 if(p===1&&!isRemoteSeat(p)&&idxs.length>1){
 /* CPU：墓地効果の強さ（ウィーク・ダウンの数値等）とカード自体の価値で選ぶ */
-pick=[...idxs].sort((a,b)=>cpuTopContinuousValue(p,b.c)-cpuTopContinuousValue(p,a.c))[0];
+pick=cpuMistakePick([...idxs].sort((a,b)=>cpuTopContinuousValue(p,b.c)-cpuTopContinuousValue(p,a.c)), "graveTopPick", p);
 }
 if((p===0||isRemoteSeat(p))&&idxs.length>1){
 const v=await askChoice(p,"墓地トップに置くカード",LB+GRAVE_NAME[type]+RB+"のカードを選んでください。",
@@ -15843,7 +15848,7 @@ done:async(t)=>{ mode=null; log("ヴァルターの効果で"+DEF[t.def].name+"�
 render(); return true;
 }
 fxNote(p,"valter");
-target=(aiTargetUid? destroyableFoes(p).find(m=>m.uid===aiTargetUid): null)||cpuBestDestroyTarget(p,destroyableFoes(p));
+target=(aiTargetUid? destroyableFoes(p).find(m=>m.uid===aiTargetUid): null)||cpuChooseDestroyTarget(p,destroyableFoes(p));
 if(isRemoteSeat(p)&&destroyableFoes(p).length>1){ const v=await askChoice(1,"ヴァルターの効果：破壊するモンスター","破壊する相手モンスター1体を選んでください。", destroyableFoes(p).map(m=>({label:DEF[m.def].name+"（POWER "+effPower(1-p,m)+"）", value:m.uid}))); target=destroyableFoes(p).find(m=>m.uid===v)||target;}
 log("ヴァルターの効果で"+DEF[target.def].name+"を破壊。");
 /* 効果破壊の演出は、発動したカード（ヴァルター）の2回フラッシュの後に表示する */
@@ -15867,13 +15872,13 @@ let sac=own[0];
 if((p===0||isRemoteSeat(p))&&own.length>1){
 const v=await askChoice(p,actName+"の効果：破壊する自分のモンスター","自分のモンスター1体を破壊して、相手のモンスター1体を破壊できます。", own.map(m=>({label:DEF[m.def].name+"（POWER "+effPower(p,m)+"）", value:m.uid})));
 sac=own.find(m=>m.uid===v)||sac;
-} else if(p===1){ sac=[...own].sort((a,b)=>(fieldMonsterValue(p,a)-cpuGraveTopGain(p,a)*.8)-(fieldMonsterValue(p,b)-cpuGraveTopGain(p,b)*.8))[0];}
+} else if(p===1){ sac=cpuMistakePick([...own].sort((a,b)=>(fieldMonsterValue(p,a)-cpuGraveTopGain(p,a)*.8)-(fieldMonsterValue(p,b)-cpuGraveTopGain(p,b)*.8)), "costPick", p);}
 fxNote(p, kind==="d-samurai"? "samurai": "raven");
 log(actName+"の効果で自分の"+DEF[sac.def].name+"を破壊。");
 await destroyMonster(p, sac, {sourceUid: inst.uid});
 if(G.over) return true;
 if(!destroyableFoes(p).length) return true;
-let target=(aiTargetUid? destroyableFoes(p).find(m=>m.uid===aiTargetUid): null)||cpuBestDestroyTarget(p,destroyableFoes(p));
+let target=(aiTargetUid? destroyableFoes(p).find(m=>m.uid===aiTargetUid): null)||cpuChooseDestroyTarget(p,destroyableFoes(p));
 if((p===0||isRemoteSeat(p))&&destroyableFoes(p).length>1){
 const v=await askChoice(p,actName+"の効果：破壊する相手モンスター","", destroyableFoes(p).map(m=>({label:DEF[m.def].name+"（POWER "+effPower(1-p,m)+"）", value:m.uid})));
 target=destroyableFoes(p).find(m=>m.uid===v)||target;
@@ -15912,7 +15917,7 @@ done:async(t)=>{ mode=null; log("蔓絡みの鎌鼬の効果で"+DEF[t.def].name
 render(); return true;
 }
 fxNote(p,"weasel");
-let targetW=(aiTargetUid? destroyableFoes(p).find(m=>m.uid===aiTargetUid): null)||cpuBestDestroyTarget(p,destroyableFoes(p));
+let targetW=(aiTargetUid? destroyableFoes(p).find(m=>m.uid===aiTargetUid): null)||cpuChooseDestroyTarget(p,destroyableFoes(p));
 if(isRemoteSeat(p)&&destroyableFoes(p).length>1){ const v=await askChoice(1,"蔓絡みの鎌鼬の効果：破壊するモンスター","破壊する相手モンスター1体を選んでください。", destroyableFoes(p).map(m=>({label:DEF[m.def].name+"（POWER "+effPower(1-p,m)+"）", value:m.uid}))); const twF=destroyableFoes(p).find(m=>m.uid===v); if(twF) targetW=twF;}
 log("蔓絡みの鎌鼬の効果で"+DEF[targetW.def].name+"を破壊。");
 await destroyMonster(1-p, targetW, {sourceUid: inst.uid}); return true;
@@ -15928,7 +15933,7 @@ const v=await askChoice(p,"アーク・アレキサンダーの効果","自分�
 targetsA.map(x=>({label:DEF[x.c.def].name+"（POWER "+DEF[x.c.def].power+"）", value:x.i})));
 pickA=targetsA.find(x=>x.i===v)||pickA;
 } else if(p===1&&targetsA.length>1){
-pickA=[...targetsA].sort((a,b)=>cpuBodyValue(p,b.c)-cpuBodyValue(p,a.c))[0];
+pickA=cpuMistakePick([...targetsA].sort((a,b)=>cpuBodyValue(p,b.c)-cpuBodyValue(p,a.c)), "effectPick", p);
 }
 const giA=pl.grave.findIndex(c=>c.uid===pickA.c.uid);
 if(giA<0) return false;
@@ -15964,7 +15969,7 @@ const v=await askChoice(p,"物怪の源泉の効果","自分の墓地に存在�
 targetsS.map(x=>({label:DEF[x.c.def].name+"（POWER "+DEF[x.c.def].power+"）", value:x.i})));
 pickS=targetsS.find(x=>x.i===v)||pickS;
 } else if(p===1&&targetsS.length>1){
-pickS=[...targetsS].sort((a,b)=>cpuBodyValue(p,b.c)-cpuBodyValue(p,a.c))[0];
+pickS=cpuMistakePick([...targetsS].sort((a,b)=>cpuBodyValue(p,b.c)-cpuBodyValue(p,a.c)), "effectPick", p);
 }
 const giS=pl.grave.findIndex(c=>c.uid===pickS.c.uid);
 if(giS<0) return false;
@@ -16028,7 +16033,7 @@ const v=await askChoice(p,"サイクロプス・ランページの効果：手�
 pl.hand.map((c,i)=>({label:DEF[c.def].name+"（R"+DEF[c.def].rank+"/P"+DEF[c.def].power+"）", sub:"墓地効果："+LB+graveLabel(DEF[c.def].grave)+RB, value:i})));
 diC=(typeof v==="number")? v: 0;
 } else if(p===1 && pl.hand.length>1){
-diC=pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c))[0].i;
+diC=cpuMistakePick(pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p).i;
 }
 const hrC=handRectOf(p, diC);
 const dcC=pl.hand.splice(diC,1)[0];
@@ -16084,7 +16089,7 @@ cancel:()=>{ mode=null; render(); },
 done:async(t)=>{ mode=null; log("ウォーロック・ドミナスの効果で"+DEF[t.def].name+"を破壊。"); await destroyMonster(1-p,t,{sourceUid: inst.uid}); render();}};
 render(); return true;
 }
-let targetWl=(aiTargetUid? foesW.find(m=>m.uid===aiTargetUid): null)||cpuBestDestroyTarget(p,foesW);
+let targetWl=(aiTargetUid? foesW.find(m=>m.uid===aiTargetUid): null)||cpuChooseDestroyTarget(p,foesW);
 if(isRemoteSeat(p)&&foesW.length>1){ const v=await askChoice(1,"ウォーロック・ドミナスの効果：破壊するモンスター","破壊する相手モンスター1体を選んでください。", foesW.map(m=>({label:DEF[m.def].name+"（POWER "+effPower(1-p,m)+"）", value:m.uid}))); const twW=foesW.find(m=>m.uid===v); if(twW) targetWl=twW;}
 log("ウォーロック・ドミナスの効果で"+DEF[targetWl.def].name+"を破壊。");
 await destroyMonster(1-p, targetWl, {sourceUid: inst.uid}); return true;
@@ -16133,7 +16138,7 @@ while(paidOrc<2 && abHandCount(p)>0 && !G.over){ const okOrc=await payABHandToGr
 if(G.over||paidOrc<2||!findOnField(p, inst.uid)) return true;
 const foesO=destroyableFoes(p);
 if(!foesO.length) return true;
-let targetO=(aiTargetUid? foesO.find(m=>m.uid===aiTargetUid): null)||cpuBestDestroyTarget(p,foesO);
+let targetO=(aiTargetUid? foesO.find(m=>m.uid===aiTargetUid): null)||cpuChooseDestroyTarget(p,foesO);
 if((p===0||isRemoteSeat(p))&&foesO.length>1){
 const v=await askChoice(p,"機巧のオルカ：破壊するモンスター","破壊する相手モンスター1体を選んでください。",
 foesO.map(m=>({label:DEF[m.def].name+"（POWER "+effPower(1-p,m)+"）を破壊", value:m.uid})));
@@ -16169,7 +16174,7 @@ const v=await askChoice(p,"古樹の狩人マンティルガ：召喚するカ�
 candsM.map(x=>({label:DEF[x.c.def].name+"（R"+DEF[x.c.def].rank+"/P"+DEF[x.c.def].power+"）", sub:"墓地効果："+LB+graveLabel(DEF[x.c.def].grave)+RB, value:x.i})));
 pickM=candsM.find(x=>x.i===v)||pickM;
 } else if(p===1&&candsM.length>1){
-pickM=[...candsM].sort((a,b)=>handCardBattleValue(p,b.c)-handCardBattleValue(p,a.c))[0];
+pickM=cpuMistakePick([...candsM].sort((a,b)=>handCardBattleValue(p,b.c)-handCardBattleValue(p,a.c)), "effectPick", p);
 }
 fxNote(p,"s1-mantilga");
 await playFxFlash(inst.uid); /* 固有効果の発動フラッシュ（2回）→その後にこのカードを破壊して召喚する */
@@ -16257,10 +16262,10 @@ if(v==null||v<0){ log("アーク・アレキサンダーの効果は発動しな
 pick=idxs.find(x=>x.i===v)||null;
 if(!pick) return;
 } else {
-/* CPU：リバース・バトルが自分に有利で、今の墓地トップを失う損を
-   上回る時だけ書き換える */
-if(G.diff!=="easy"&&cpuGraveSwapGain(p,"reverse")<=(G.diff==="hard"? .3: -.8)){ log("アーク・アレキサンダーの効果は発動しなかった。"); return; }
-pick=idxs[idxs.length-1];
+/* CPU：墓地トップ書き換えの判断は難易度で分ける（cpuGraveSwapDecision）。
+   弱い・普通は不利なリバースを成立させたり良いトップを上書きしたりする */
+if(!cpuGraveSwapDecision(p,"reverse")){ log("アーク・アレキサンダーの効果は発動しなかった。"); return; }
+pick=cpuMistakePick([...idxs].sort((a,b)=>cpuTopContinuousValue(p,b.c)-cpuTopContinuousValue(p,a.c)), "graveTopPick", p);
 }
 fxNote(p,"arkRewrite");
 const arkSrcFx=pl.field.find(m=>m&&DEF[m.def].fx==="ark");
@@ -16310,8 +16315,8 @@ if(!inHand.length && !inGrave.length) continue;
 const nextName=DEF[inHand.length? inHand[0].c.def: inGrave[0].c.def].name;
 let go;
 if(p===0||isRemoteSeat(p)) go=await askYesNo(p, DEF[m.def].name+"の効果","マナカードを"+evoCost+"枚消費してこのカードを墓地へ送り、「"+nextName+"」を召喚しますか？（進化先は"+(fx==="e-origin"?"手札か墓地":"手札")+"から召喚されます）");
-else go = G.diff==="easy"? Math.random()<.5
-: !(G.diff==="hard"&&!fieldList(1-p).length&&manaCount(p)<=evoCost&&cpuPlannedSummon(p));
+else go = G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate")
+: cpuFlipDecision(!(G.diff==="hard"&&!fieldList(1-p).length&&manaCount(p)<=evoCost&&cpuPlannedSummon(p)), "yesNoFlip"); /* 普通：進化できるのに見送るミス */
 if(!go||G.over||!findOnField(p, m.uid)||manaCount(p)<evoCost) continue;
 /* 進化先の確保：CPUはオリジン進化では墓地のエヴォルヴを優先し、手札を温存する */
 let next=null;
@@ -16323,7 +16328,8 @@ if(v==="grave") next=pl.grave.splice(inGrave[inGrave.length-1].i,1)[0]; else nex
 } else if(inGrave.length) next=pl.grave.splice(inGrave[inGrave.length-1].i,1)[0];
 else next=pl.hand.splice(inHand[0].i,1)[0];
 } else {
-if(inGrave.length) next=pl.grave.splice(inGrave[inGrave.length-1].i,1)[0];
+if(inGrave.length&&inHand.length&&cpuRollMistake("partnerPick")) next=pl.hand.splice(inHand[0].i,1)[0]; /* 手札を温存すべき場面で手札から出してしまう */
+else if(inGrave.length) next=pl.grave.splice(inGrave[inGrave.length-1].i,1)[0];
 else next=pl.hand.splice(inHand[0].i,1)[0];
 }
 if(!next) continue;
@@ -16389,8 +16395,8 @@ const inGrave=pl.grave.map((c,i)=>({c,i})).filter(x=>x.c.def==="s1-ruler");
 if(!inHand.length && !inGrave.length) continue;
 let go;
 if(p===0||isRemoteSeat(p)) go=await askYesNo(p, "ゴルゴンズ・スタチューの効果","マナを2枚消費してこのカードを墓地トップに送り、手札・墓地から「ゴルゴンズ・ルーラー」を召喚しますか？");
-else go = G.diff==="easy"? Math.random()<.5
-: !(G.diff==="hard"&&reverseActive()&&cpuReverseFavor(p)<0);
+else go = G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate")
+: cpuFlipDecision(!(G.diff==="hard"&&reverseActive()&&cpuReverseFavor(p)<0), "yesNoFlip");
 if(!go||G.over||!findOnField(p, m.uid)||manaCount(p)<2) continue;
 /* 召喚先の確保：CPUは墓地のルーラーを優先し、手札を温存する（アポカリプス進化と同じ） */
 let next=null;
@@ -16402,7 +16408,8 @@ if(v==="grave") next=pl.grave.splice(inGrave[inGrave.length-1].i,1)[0]; else nex
 } else if(inGrave.length) next=pl.grave.splice(inGrave[inGrave.length-1].i,1)[0];
 else next=pl.hand.splice(inHand[0].i,1)[0];
 } else {
-if(inGrave.length) next=pl.grave.splice(inGrave[inGrave.length-1].i,1)[0];
+if(inGrave.length&&inHand.length&&cpuRollMistake("partnerPick")) next=pl.hand.splice(inHand[0].i,1)[0];
+else if(inGrave.length) next=pl.grave.splice(inGrave[inGrave.length-1].i,1)[0];
 else next=pl.hand.splice(inHand[0].i,1)[0];
 }
 if(!next) continue;
@@ -16451,7 +16458,7 @@ pl.hand.map((c,i)=>{ const gd=DEF[c.def].grave;
 return {label:DEF[c.def].name+"（R"+DEF[c.def].rank+"/P"+DEF[c.def].power+"）", sub:"墓地効果："+LB+graveLabel(gd)+RB, value:i}; }), "select");
 di=(typeof v==="number")? v: -1;
 } else {
-di=pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c))[0].i;
+di=cpuMistakePick(pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p).i;
 }
 if(di<0||di>=pl.hand.length) return false;
 const hr=handRectOf(p, di);
@@ -16477,7 +16484,7 @@ targets.map(x=>{ const gd=DEF[x.c.def].grave;
 return {label:DEF[x.c.def].name+"（R"+DEF[x.c.def].rank+"/P"+DEF[x.c.def].power+"）", sub:"墓地効果："+LB+graveLabel(gd)+RB, value:x.i}; }), "select");
 di=(typeof v==="number")? v: -1;
 } else {
-di=targets.sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c))[0].i;
+di=cpuMistakePick(targets.sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p).i;
 }
 return payABHandToGraveAt(p, di);
 }
@@ -16680,7 +16687,7 @@ pl.hand.map((c,i)=>{ const gd=DEF[c.def].grave;
 return {label:DEF[c.def].name+"（R"+DEF[c.def].rank+"/P"+DEF[c.def].power+"）", sub:"墓地効果："+LB+graveLabel(gd)+RB, value:i};}), "select");
 if(typeof idx!=="number") idx=0;
 } else {
-idx=pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(1,a.c)-cpuCardValue(1,b.c))[0].i;
+idx=cpuMistakePick(pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(1,a.c)-cpuCardValue(1,b.c)), "discard", 1).i;
 }
 const handRect = handRectOf(p, idx);
 const c=pl.hand.splice(idx,1)[0];
@@ -16720,10 +16727,10 @@ return {label:DEF[c.def].name+"（R"+DEF[c.def].rank+"/P"+DEF[c.def].power+"）"
 diG=(typeof v==="number")? v: -1;
 } else {
 /* CPUは最も価値の低い手札を候補に、捨てるコストと残す利益を比べて判断する */
-const cheapestG=pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c))[0];
+const cheapestG=cpuMistakePick(pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p);
 const keepValG=fieldMonsterValue(p,m)-cpuGraveTopGain(p,m)*.7;
 const costValG=cpuCardValue(p,cheapestG.c); /* 墓地トップに置く得は差し引き済み */
-if(G.diff==="easy"? Math.random()<.7: costValG<=keepValG) diG=cheapestG.i;
+if(G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate"): cpuFlipDecision(costValG<=keepValG, "yesNoFlip")) diG=cheapestG.i;
 }
 if(diG>=0){
 const hrG=handRectOf(p, diG);
@@ -16767,7 +16774,7 @@ const v=await askChoice(p,"ゴルゴンズ・スタチューの効果：ター�
 doMillS = v==="mill";
 } else {
 const hasRulerS=pl.hand.some(c=>c.def==="s1-ruler")||pl.grave.some(c=>c.def==="s1-ruler");
-doMillS = G.diff==="easy"? (Math.random()<.5 && pl.deck.length>6) : pl.deck.length>(hasRulerS? 4: 8);
+doMillS = G.diff==="easy"? (Math.random()<cpuMistakeRate("yesNoYesRate") && pl.deck.length>6) : (pl.deck.length>4 && cpuFlipDecision(pl.deck.length>(hasRulerS? 4: 8), "yesNoFlip"));
 }
 if(doMillS && findOnField(p, m.uid)){
 log("ターン終了時："+(p===0?"あなた":"CPU")+"はゴルゴンズ・スタチューを残すため、デッキの上からカードを2枚墓地へ送る。");
@@ -16802,7 +16809,7 @@ const v=await askChoice(p,"ゴルゴンズ・ルーラーの効果：ターン�
 [{label:"マナを1枚消費する", value:"pay", cls:"primary small"},{label:"消費しない（破壊される）", value:"destroy", cls:"small"}]);
 doPayR = v==="pay";
 } else {
-doPayR = G.diff==="easy"? Math.random()<.6 : (manaCount(p)-1>=cpuManaReserve(p) || manaCount(p)>=3);
+doPayR = G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate") : cpuFlipDecision(manaCount(p)-1>=cpuManaReserve(p) || manaCount(p)>=3, "yesNoFlip");
 }
 if(doPayR && manaCount(p)>=1 && findOnField(p, m.uid)){
 await payMana(p,1);
@@ -16915,12 +16922,76 @@ if(use) await useActivated(s, coc, "cocytus");
    判断の物差しは「カード単体の強さ」ではなく、現在の盤面でその選択が
    どれだけ得か（墓地トップの入れ替わり・リバース・バトルの有利不利・
    関連カードの有無・コストとして失うもの・相手の受け効果まで）を
-   点数化して比べる。難易度はこの点数の使い方で分ける：
-   弱い＝点数をあまり見ず、時々ミスする／普通＝点数で選ぶが線引きは甘い／
-   強い＝点数がプラスの選択だけを的確に選ぶ。
+   点数化して比べる。難易度はこの点数の使い方と、下のミス率で分ける：
+   弱い＝先読みなし。召喚・攻撃対象・効果対象・コスト・捨てる札・墓地トップ
+   管理のいずれでも顕著に選び間違え、任意効果も損得を見ずに使ったり
+   使うべき場面で見送ったりする。
+   普通＝今の盤面中心（相手の返しや大型召喚の温存までは読まない）。
+   突破できる札が手札にあっても違う札を召喚する、攻撃・効果の対象を
+   少し雑に選ぶ、任意効果の判断を時々反転させる程度のミスを控えめに入れる。
+   強い＝相手の返しまで読んで、点数がプラスの選択だけを的確に選ぶ（ミスなし）。
    召喚制限の難易度仕様（弱い＝RANK2以上を召喚しない、普通＝低RANK優先で
-   高RANKは突破できない時だけ）は従来通り維持する。 */
+   高RANKは突破できない時だけ）は従来通り維持する。
+   ハンデ（デッキ枚数・初期手札の変更）は付けない。 */
+/* 難易度ごとのミス率・判断の甘さの調整用定数。ここを変えるだけで
+   「弱い」「普通」の弱さをまとめて調整できる（強いは全て0＝現行の的確な判断）。
+   summonBreakthrough＝突破できる札があるのに突破できない札を召喚する確率／
+   summonPick・attackTarget・destroyTarget・effectPick・discard・graveTopPick・
+   costPick・manaPay・manaSummon＝最善の選択肢以外を選ぶ確率／
+   attackMistake・attackSkip＝弱いが勝てる攻撃を外す・攻撃自体を見送る確率／
+   yesNoYesRate＝弱いが任意効果を損得を見ずに発動する確率／
+   yesNoFlip・battleFxFlip・graveTriggerFlip・graveSwapFlip＝発動判断を反転させる確率／
+   graveSwapRate＝弱いが墓地トップ書き換えを損得を見ずに発動する確率 */
+const CPU_DIFFICULTY_TUNING={
+easy:{summonBreakthrough:.65, summonPick:.55, attackTarget:.6, attackMistake:.5, attackSkip:.15,
+destroyTarget:.55, effectPick:.5, discard:.5, graveTopPick:.55, costPick:.5, manaPay:.5,
+manaSummon:.5, manaSummonSkip:.2, stackSkip:.25, partnerPick:.4, yonerosMistake:.4,
+yesNoYesRate:.55, yesNoFlip:0, battleFxFlip:.35, graveTriggerRate:.6, graveTriggerFlip:0,
+graveSwapRate:.85, graveSwapFlip:.35},
+normal:{summonBreakthrough:.25, summonPick:.06, attackTarget:.18, attackMistake:0, attackSkip:.07,
+destroyTarget:.12, effectPick:.1, discard:.12, graveTopPick:.15, costPick:.08, manaPay:.08,
+manaSummon:.1, manaSummonSkip:.05, stackSkip:0, partnerPick:.1, yonerosMistake:.12,
+yesNoYesRate:0, yesNoFlip:.15, battleFxFlip:.12, graveTriggerRate:0, graveTriggerFlip:.15,
+graveSwapRate:0, graveSwapFlip:.15},
+hard:{summonBreakthrough:0, summonPick:0, attackTarget:0, attackMistake:0, attackSkip:0,
+destroyTarget:0, effectPick:0, discard:0, graveTopPick:0, costPick:0, manaPay:0,
+manaSummon:0, manaSummonSkip:0, stackSkip:0, partnerPick:0, yonerosMistake:0,
+yesNoYesRate:0, yesNoFlip:0, battleFxFlip:0, graveTriggerRate:0, graveTriggerFlip:0,
+graveSwapRate:0, graveSwapFlip:0}
+};
 function cpuDiff(){ return G? G.diff: "normal"; }
+function cpuMistakeRate(kind){
+if(!G||isRemoteSeat(1)||(typeof tutor!=="undefined"&&tutor)) return 0; /* オンラインのゲスト席とチュートリアル台本にはミスを入れない */
+const t=CPU_DIFFICULTY_TUNING[G.diff]||CPU_DIFFICULTY_TUNING.normal;
+return t[kind]||0;
+}
+function cpuRollMistake(kind){ const r=cpuMistakeRate(kind); return r>0&&Math.random()<r; }
+/* 最善→最悪の順に並んだ候補から1つ選ぶ。通常は先頭（最善）を返すが、
+   難易度ごとのミス率で先頭以外を選び、しかも悪い候補ほど選ばれやすい
+   （弱いは顕著に、普通は控えめに、強いは決して間違えない）。
+   side がCPU席（1）でない場合は人間の選択の既定値として最善を返す */
+function cpuMistakePick(sortedBestFirst, kind, side){
+if(!sortedBestFirst||!sortedBestFirst.length) return null;
+if(side!=null&&side!==1) return sortedBestFirst[0];
+if(sortedBestFirst.length<2||!cpuRollMistake(kind)) return sortedBestFirst[0];
+const rest=sortedBestFirst.slice(1);
+const idx=Math.min(rest.length-1, Math.floor(Math.pow(Math.random(),.55)*rest.length));
+return rest[idx];
+}
+/* 任意効果の発動判断を難易度ごとの確率で反転させる
+   （コストを払いすぎる／払うべき場面で払わない、の両方を起こす） */
+function cpuFlipDecision(decision, kind){ return cpuRollMistake(kind)? !decision: decision; }
+/* 墓地トップ書き換え（ミリア／ベルンハルト／ヘヴン・ゲイズ／アーク）の発動判断。
+   弱いは損得を見ずにほぼ発動して良い常時効果を自分で上書きしてしまい、
+   普通は少し損な書き換えでも発動し、時々判断自体を反転させる。
+   強いは今のトップより得な時だけ書き換える */
+function cpuGraveSwapDecision(p, type){
+const diff=cpuDiff();
+if(diff==="easy") return Math.random()<cpuMistakeRate("graveSwapRate");
+const gain=cpuGraveSwapGain(p,type);
+if(diff==="hard") return gain>.3;
+return cpuFlipDecision(gain>-1.8, "graveSwapFlip");
+}
 function cpuClamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
 /* 相手の裏側カードは中身が分からないものとして扱う（CPUが伏せ札を透視しない）。
    自分の裏側カードは中身を知っているため通常通り読む */
@@ -17180,11 +17251,15 @@ else if(fx==="s1-teach") v+=abHandCount(p)>=1? 1.2: .3;
 else if(fx==="s1-hydra") v+=.8; /* マナから召喚したターンは攻撃できない代わり、破壊もされない */
 return v;
 }
-/* マナコストを払う順番：価値の低いマナカードから払う */
+/* マナコストを払う順番：価値の低いマナカードから払う。
+   弱いは顕著に、普通は控えめに、残しておくべき価値の高いマナカードから
+   先に払ってしまうミスをする（強いは決して間違えない） */
 function cpuPayManaOrder(p){
 const pl=G.players[p], slots=[];
 for(let i=0;i<3;i++) if(pl.mana[i]) slots.push(i);
-return slots.sort((a,b)=>cpuManaCardValue(p,pl.mana[a])-cpuManaCardValue(p,pl.mana[b]));
+slots.sort((a,b)=>cpuManaCardValue(p,pl.mana[a])-cpuManaCardValue(p,pl.mana[b]));
+if(slots.length>=2&&cpuRollMistake("manaPay")) slots.reverse();
+return slots;
 }
 /* マナゾーンから召喚する候補の評価（後払いミルでデッキが尽きる候補は除く） */
 function cpuManaSummonScore(p, c){
@@ -17235,14 +17310,14 @@ return best-cpuTopContinuousValue(p, topGrave(p));
    タイミング（相手ターン中か、フィールドの空きを残すべきか）で測る */
 function cpuGraveTriggerDecision(p, c){
 const pl=G.players[p], g=DEF[c.def].grave, diff=cpuDiff();
-if(diff==="easy") return Math.random()<.75;
+if(diff==="easy") return Math.random()<cpuMistakeRate("graveTriggerRate"); /* 弱い：損得を見ずに使ったり、使うべき場面で見送ったりする */
 const reserve=cpuManaReserve(p);
 if(g[0]==="life"){
 const cost=g[1]||1, back=Math.min(cost*2, pl.grave.length+cost);
 let score=back*(pl.deck.length<=6? 1.6: pl.deck.length<=12? 1.1: .7)-cost*1.55;
 if(manaCount(p)-cost<reserve) score-=2.5;
 if(pl.deck.length<=cost*2+2) score+=3; /* 削り切られる前に戻す */
-return score>(diff==="hard"? .4: -.6);
+return cpuFlipDecision(score>(diff==="hard"? .4: -1.2), "graveTriggerFlip");
 }
 if(g[0]==="resurrect"){
 const cost=g[1]||1;
@@ -17251,14 +17326,14 @@ if(manaCount(p)-cost<reserve) score-=2.5;
 if(fieldList(p).length>=2&&pl.hand.some(x=>DEF[x.def].rank>=2)) score-=1.2; /* 大型召喚の枠を残す */
 if(DEF[c.def].fx==="s1-gorzark") score+=fieldList(1-p).filter(t=>cpuFoeEff(p,t)<=2).length*1.6;
 if(DEF[c.def].fx==="d-crane") score+=G.turn!==p? fieldList(1-p).length*.9: fieldList(1-p).length*.3;
-return score>(diff==="hard"? .6: -.4);
+return cpuFlipDecision(score>(diff==="hard"? .6: -1), "graveTriggerFlip");
 }
 if(g[0]==="final"){
 const cost=g[1]||1;
 let score=DEF[c.def].power*1.1+DEF[c.def].rank*1.5+2.4-cost*1.6;
 if(manaCount(p)-cost<reserve&&DEF[c.def].rank>manaCount(p)-cost) score-=2;
 if(pl.hand.length>=5) score-=1.6; /* 手札上限で捨てる羽目になる */
-return score>(diff==="hard"? .8: -.2);
+return cpuFlipDecision(score>(diff==="hard"? .8: -.8), "graveTriggerFlip");
 }
 return true;
 }
@@ -17351,6 +17426,18 @@ if(doomSoon) score+=2;
 }
 /* 迎撃向きのカードは、脅威の高い相手を倒せる時以外は構えて待つ（強い） */
 if(diff==="hard"&&DEFENSIVE_HOLD_FX.indexOf(DEF[m.def].fx)>=0&&!cpuDestroyWorthy(p,t)&&!doomSoon) score-=3.2;
+/* 先読み（強いのみ）：相手の次のターンの返しまで読む。
+   相手の最強の脅威を取り除く攻撃は、次ターンの被ダメージを防ぐ分を上乗せし、
+   自分のモンスターを失って場が空き、残った相手にダイレクトで削り切られる
+   攻撃は大きく割り引く。普通は今の盤面中心、弱いは先読みなしのため付けない */
+if(diff==="hard"){
+const foesLeft=fieldList(1-p).filter(x=>x.uid!==t.uid);
+const foeMaxLeft=foesLeft.length? Math.max.apply(null, foesLeft.map(x=>cpuFoeEff(p,x))): 0;
+const foeMaxNow2=Math.max.apply(null, fieldList(1-p).map(x=>cpuFoeEff(p,x)));
+if(out>0&&cpuFoeEff(p,t)>=foeMaxNow2&&foeMaxLeft<foeMaxNow2) score+=(foeMaxNow2-foeMaxLeft)*.9;
+if(out<=0&&fieldList(p).length<=1&&foeMaxLeft>=pl.deck.length) score-=14;
+else if(out<0&&foeMaxLeft>=4&&fieldList(p).length<=2) score-=2.2;
+}
 return score;
 }
 /* このターンに選べる攻撃の全候補を点数順に並べる。
@@ -17377,8 +17464,8 @@ return opts.sort((a,b)=>b.score-a.score);
    無駄な発動・不利な発動を見送る。弱い難易度は従来通り時々見落とす */
 function cpuYesNoDecision(title, sub){
 const p=1, pl=G.players[p], foe=G.players[0], diff=cpuDiff();
-if(diff==="easy") return Math.random()<.7;
-const th=diff==="hard"? .3: -1.1;
+if(diff==="easy") return Math.random()<cpuMistakeRate("yesNoYesRate"); /* 弱い：損得を見ずに発動したり見送ったりする */
+const th=diff==="hard"? .3: -1.9; /* 普通：コストを払いすぎる側に線引きが甘い */
 const has=s=>title&&title.indexOf(s)>=0;
 const fieldFx=fx=>fieldList(p).find(m=>DEF[m.def].fx===fx);
 const abLoss=n=>cpuHandLoss(p,x=>isABCard(x),n);
@@ -17499,6 +17586,13 @@ const foes=list||destroyableFoes(p);
 if(!foes.length) return null;
 return [...foes].sort((a,b)=>cpuDestroyScore(p,b)-cpuDestroyScore(p,a))[0];
 }
+/* 実際に効果破壊の対象として選ぶ個体。評価用の cpuBestDestroyTarget と違い、
+   弱いは顕著に、普通は控えめに、脅威の低い相手へ破壊を使ってしまう */
+function cpuChooseDestroyTarget(p, list){
+const foes=list||destroyableFoes(p);
+if(!foes.length) return null;
+return cpuMistakePick([...foes].sort((a,b)=>cpuDestroyScore(p,b)-cpuDestroyScore(p,a)), "destroyTarget", p);
+}
 /* 効果破壊を切る価値がある相手かどうか（上級の温存基準）：
    高POWERか、POWER以上の厄介さ（突破困難・厄介な常時効果など）を持つ相手だけに使う */
 function cpuDestroyWorthy(p, t){
@@ -17506,7 +17600,8 @@ const s=cpuDestroyScore(p,t);
 return s>=9 || (cpuFoeEff(p,t)>=4 && s>=7);
 }
 /* 手札の「大型カウンター」計画：相手の最強モンスターを戦闘で上回れるが、今はマナが足りず
-   出せない大型札。普通・上級はこの札を出すためにマナを貯める／温存する判断をする。
+   出せない大型札。この札を出すためにマナを貯める／温存する先読みは強いだけが行い、
+   普通は今の盤面中心、弱いは先読みなしのため計画を立てない。
    相手の最強が POWER4 未満なら脅威とみなさず計画は立てない */
 function cpuPlannedSummon(p){
 const pl=G.players[p], foes=fieldList(1-p);
@@ -17524,15 +17619,16 @@ if(!best||d.rank<DEF[best.def].rank) best=c;
 return best? {card:best, need:DEF[best.def].rank}: null;
 }
 /* このターン効果コストに回してはいけないマナの量（大型カウンターの召喚コスト分）。
-   弱い難易度は温存の発想がないため常に0 */
+   温存の先読みは強いだけが行うため、弱い・普通は常に0（目の前の効果にマナを使ってしまう） */
 function cpuManaReserve(p){
-if(G.diff==="easy") return 0;
+if(G.diff!=="hard") return 0;
 const plan=cpuPlannedSummon(p);
 return plan? plan.need: 0;
 }
 /* 効果破壊を使うか・誰に使うかの難易度別判断。使う場合は対象を返し、見送る場合は null。
-   弱い：対象がいればその場で使う（対象の最終決定は呼び出し側。ミスで弱い対象に化ける）。
-   普通：目の前の脅威（実効POWERが minPw 以上）を倒す。大型計画がある時はマナを残す。
+   弱い：対象がいればその場で使い、顕著に脅威の低い相手へ使ってしまう。
+   普通：目の前の脅威（実効POWERが minPw 以上）を倒すが、対象選びは少し雑で、
+         大型召喚のためのマナ温存（先読み）はしない。
    上級：簡単に突破できない相手（cpuDestroyWorthy）のために温存し、安易な対象には使わない。
          大型計画がある時はマナを残す */
 function cpuDestroyTarget(p, costMana, minPw){
@@ -17543,7 +17639,7 @@ const sorted=[...foes].sort((a,b)=>cpuDestroyScore(p,b)-cpuDestroyScore(p,a));
    大型召喚のために温存していたマナも使ってよい */
 const lethalClear=fieldList(1-p).length===1&&fieldList(p).some(m=>canAttackWith(p,m)&&!apocFx(m)&&effPower(p,m)>=G.players[1-p].deck.length);
 if(costMana>0 && diff!=="easy" && !lethalClear && manaCount(p)-costMana<cpuManaReserve(p)) return null;
-if(diff==="easy") return sorted[0];
+if(diff==="easy") return cpuMistakePick(sorted, "destroyTarget", p);
 if(diff==="hard"){
 const w=sorted.find(f=>cpuDestroyWorthy(p,f));
 if(w) return w;
@@ -17554,7 +17650,7 @@ if(cpuDestroyScore(p,sorted[0])>=6.5&&(fieldList(1-p).length>fieldList(p).length
 return null;
 }
 const elig=sorted.filter(f=>cpuFoeEff(p,f)>=minPw||cpuDestroyScore(p,f)>=8.5);
-return elig.length? elig[0]: null;
+return elig.length? cpuMistakePick(elig, "destroyTarget", p): null; /* 普通：対象選びが少し雑 */
 }
 /* 攻撃を受けることで真価を発揮するカード（迎撃向き）。上級は状況により攻撃せず待つ */
 const DEFENSIVE_HOLD_FX=["gandum","alvin","garelto","d-wolf","e-succubus","d-deer"];
@@ -17651,12 +17747,25 @@ manaLoss=picks.filter(pk=>pk.kind==="mana").reduce((s,pk)=>{ const m=pl.mana[pk.
 return feasible? Object.assign({}, x, {sacVal, manaLoss}) : null;
 }).filter(Boolean);
 if(!cands.length) return null;
-/* 弱い：RANK2以上のカードは召喚しない。低RANK（RANK0〜1）の中から温存せず、
-   ランダムに1枚そのまま出す（細かい損得計算をしない）。低RANKが無ければ召喚しない */
+/* 弱い：RANK2以上のカードは召喚しない。低RANK（RANK0〜1）の中から温存せずに
+   1枚出すが、選択ミスが顕著で、相手の盤面を突破できる札が手札にあっても
+   突破できない札を出してしまうことが多く、そうでない時も価値の低い札を
+   選びやすい。低RANKが無ければ召喚しない */
 if(diff==="easy"){
 const lowOnly=cands.filter(x=>DEF[x.c.def].rank<=1);
 if(!lowOnly.length) return null;
-return lowOnly[Math.floor(Math.random()*lowOnly.length)].i;
+const easyScore=x=>handCardBattleValue(p,x.c)-x.sacVal*.95-(x.manaLoss||0)*.55-DEF[x.c.def].rank*.3;
+const sortedEasy=[...lowOnly].sort((a,b)=>easyScore(b)-easyScore(a));
+const foesEasy=fieldList(1-p);
+const fieldCanBeatEasy=fieldList(p).filter(m=>canAttackWith(p,m)).some(m=>cpuCanBeatFoe(p,m,false));
+if(foesEasy.length&&!fieldCanBeatEasy&&(G.turnsTaken||0)>1){
+const beatingEasy=sortedEasy.filter(x=>cpuCanBeatFoe(p,x.c,true));
+const nonBeatingEasy=sortedEasy.filter(x=>!cpuCanBeatFoe(p,x.c,true));
+if(beatingEasy.length&&nonBeatingEasy.length&&cpuRollMistake("summonBreakthrough")){
+return cpuMistakePick(nonBeatingEasy, "summonPick", p).i;
+}
+}
+return cpuMistakePick(sortedEasy, "summonPick", p).i;
 }
 /* 普通：積極的に低RANK（RANK0〜1）のカードから使う。高RANK（RANK2以上）は、
    今の盤面と低RANK候補ではどうしても相手を突破できない状況（cpuStuckWithoutHigh）
@@ -17669,9 +17778,10 @@ if(lowC.length&&highC.length) pool=cpuStuckWithoutHigh(p, lowC, highC)? highC: l
 else if(lowC.length) pool=lowC;
 else pool=highC;
 }
-/* 普通・上級：相手の最強を倒せる大型札がマナ不足で出せない時は、その札を出す計画を優先する。
-   計画中の札自体は最優先し、マナを食う別の召喚は後回しにしてマナを貯める */
-const plan=cpuPlannedSummon(p);
+/* 上級のみ：相手の最強を倒せる大型札がマナ不足で出せない時は、その札を出す計画を優先する。
+   計画中の札自体は最優先し、マナを食う別の召喚は後回しにしてマナを貯める。
+   普通は今の盤面中心でこの先読みをしないため、目の前の召喚にマナを使ってしまう */
+const plan=diff==="hard"? cpuPlannedSummon(p): null;
 const foesNow=fieldList(1-p);
 const foeMaxNow=foesNow.length? Math.max.apply(null, foesNow.map(t=>cpuFoeEff(p,t))): 0;
 const score=x=>{
@@ -17680,7 +17790,7 @@ let s=handCardBattleValue(p,x.c) - x.sacVal*.95 - (x.manaLoss||0)*.55 - DEF[x.c.
 if(diff==="normal") s-=DEF[x.c.def].rank*1.6; /* 普通は低RANKから使う：同程度の価値なら低RANKを優先する */
 if(plan){
 if(x.c===plan.card) s+=4;
-else if(DEF[x.c.def].rank>0) s-=(diff==="hard"? 3: 2.2);
+else if(DEF[x.c.def].rank>0) s-=3;
 }
 /* 決着・防御の文脈：ダイレクトで削り切れる札、相手のリーサルを止める壁を優先する */
 if(!foesNow.length&&!apocFx(x.c)&&DEF[x.c.def].power>=G.players[1-p].deck.length) s+=20;
@@ -17690,6 +17800,10 @@ if(DEF[x.c.def].rank>0&&manaCount(p)>=DEF[x.c.def].rank) s+=1;
 if(fieldList(p).length===0) s+=1.5;
 /* 核のカードを、倒されるだけの盤面へ安易に投げない */
 if(DEF[x.c.def].rank>=3&&foeMaxNow>DEF[x.c.def].power+1&&fieldList(p).length>0) s-=2.4;
+/* 先読み（強いのみ）：相手の最強の脅威を戦闘で上回れる札、次ターンの
+   ダイレクトリーサルを止める壁になる札を優先する */
+if(foesNow.length&&cpuCanBeatFoe(p,x.c,true)) s+=1.6;
+if(foeMaxNow>=pl.deck.length&&fieldList(p).length<=1) s+=1.8;
 /* リバース・バトルが有利な時だけ反射系を構える布陣を目指す */
 const fx=DEF[x.c.def].fx;
 if(fx==="gardner"&&cpuReverseFavor(p)>1) s+=3;
@@ -17702,6 +17816,26 @@ pool.sort((a,b)=>score(b)-score(a));
 const best=pool[0];
 if(fieldList(p).length>0 && score(best)<-1 && diff!=="easy") return null;
 if(fieldList(p).length>0 && score(best)<-4) return null;
+if(diff==="normal"&&pool.length>=2&&(G.turnsTaken||0)>1){
+/* 普通の召喚ミス：手札（候補プール内）に相手の盤面を突破できる札があり、
+   最善手もその突破できる札なのに、たまに突破できない違う札を召喚してしまう。
+   候補プール自体は低RANK優先・突破できない時だけ高RANKという既存仕様のままなので、
+   ミスで高RANKを無駄に切ることはない。場のモンスターで既に突破できる場合や、
+   相手の場が空でリーサルでもない場合は、突破の成否が問題にならないため対象外。
+   相手の場が空の場合は、ダイレクトで削り切れる札があるのに削り切れない札を
+   出してしまう形で同じミスが起こる */
+const foesN=fieldList(1-p);
+const fieldCanBeatN=fieldList(p).filter(m=>canAttackWith(p,m)).some(m=>cpuCanBeatFoe(p,m,false));
+const isBreakthrough=x=>foesN.length? cpuCanBeatFoe(p,x.c,true)
+: (!apocFx(x.c)&&DEF[x.c.def].power>=G.players[1-p].deck.length);
+if(!fieldCanBeatN&&isBreakthrough(best)){
+const nonBreak=pool.filter(x=>!isBreakthrough(x)&&score(x)>-4);
+if(nonBreak.length&&cpuRollMistake("summonBreakthrough")) return nonBreak[0].i;
+}
+/* 突破の成否に関わらない、控えめな召喚選択のミス */
+const viable=pool.filter(x=>score(x)>-4);
+if(viable.length>=2) return cpuMistakePick(viable, "summonPick", p).i;
+}
 return best.i;
 }
 /* CPUの戦闘予測：自分の攻撃宣言時効果（ジャッカルの＋2／セリアの－2）と、
@@ -17722,18 +17856,18 @@ await wait(650);
 for(const m of fieldList(p)){
 if(G.over) return;
 if(!findOnField(p,m.uid)) continue;
-/* 墓地トップの書き換えは、今のトップの常時効果と比べて得な時だけ行う
-   （シールドを立てる代わりにブーストを失う、リバースが不利なのに
-   成立させる、といった無駄な書き換えを避ける） */
-if(DEF[m.def].fx==="miria"&&!pl.graveSwapUsed[m.uid]&&graveTopSwapAvailable(p,"shield")){ if(diff==="easy"? Math.random()<.75: cpuGraveSwapGain(p,"shield")>(diff==="hard"? .3: -.8)) await useActivated(p,m,"miria");}
-if(DEF[m.def].fx==="bern"&&!pl.graveSwapUsed[m.uid]&&graveTopSwapAvailable(p,"weak")){ if(diff==="easy"? Math.random()<.75: cpuGraveSwapGain(p,"weak")>(diff==="hard"? .3: -.8)) await useActivated(p,m,"bern");}
-if(DEF[m.def].fx==="gaze"&&!pl.graveSwapUsed[m.uid]&&graveTopSwapAvailable(p,"reverse")&&!reverseFromSide(p)){ if(diff==="easy"? Math.random()<.75: cpuGraveSwapGain(p,"reverse")>(diff==="hard"? .3: -.8)) await useActivated(p,m,"gaze");}
+/* 墓地トップの書き換え判断は難易度で分ける（cpuGraveSwapDecision）：
+   強いは今のトップより得な時だけ、普通は少し損でも書き換えて時々判断を
+   反転させ、弱いは損得を見ずにほぼ書き換えて良い常時効果を上書きしてしまう */
+if(DEF[m.def].fx==="miria"&&!pl.graveSwapUsed[m.uid]&&graveTopSwapAvailable(p,"shield")){ if(cpuGraveSwapDecision(p,"shield")) await useActivated(p,m,"miria");}
+if(DEF[m.def].fx==="bern"&&!pl.graveSwapUsed[m.uid]&&graveTopSwapAvailable(p,"weak")){ if(cpuGraveSwapDecision(p,"weak")) await useActivated(p,m,"bern");}
+if(DEF[m.def].fx==="gaze"&&!pl.graveSwapUsed[m.uid]&&graveTopSwapAvailable(p,"reverse")&&!reverseFromSide(p)){ if(cpuGraveSwapDecision(p,"reverse")) await useActivated(p,m,"gaze");}
 if(DEF[m.def].fx==="s1-ogrio"&&!pl.summonFxUsed[m.uid]){
 /* オグリオの＋1は次の相手ターンに－2（実質－1）として返ってくるため、
    このターンの攻撃で勝敗が変わる／ダイレクトの打点が増える時だけ使う */
 const ogFoes=fieldList(0);
 const ogGain=!ogFoes.length||ogFoes.some(t=>battleOutcomeOf(effPower(p,m,{foe:t,atk:true})+1,cpuFoeEff(p,t),battleReverseFor(m,t))>battleOutcomeOf(effPower(p,m,{foe:t,atk:true}),cpuFoeEff(p,t),battleReverseFor(m,t)));
-if(diff==="easy"? Math.random()<.75: (ogGain||diff==="normal")) await useActivated(p,m,"s1-ogrio");
+if(diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate"): (ogGain||diff==="normal")) await useActivated(p,m,"s1-ogrio");
 }
 if(DEF[m.def].fx==="s1-mantilga"){
 /* マンティルガ自身を破壊して手札のPOWER2以下と入れ替える。入れ替え先の
@@ -17742,12 +17876,12 @@ const mantCands=pl.hand.filter(c=>DEF[c.def].power<=2&&canGenericEffectSummon(c)
 if(mantCands.length){
 const mantBest=Math.max.apply(null, mantCands.map(c=>handCardBattleValue(p,c)));
 const mantGain=mantBest-fieldMonsterValue(p,m)+cpuGraveTopGain(p,m)*.7;
-if(diff==="easy"? (pl.hand.some(c=>DEF[c.def].power===2)&&Math.random()<.6): mantGain>(diff==="hard"? .8: -.4)) await useActivated(p,m,"s1-mantilga");
+if(diff==="easy"? (pl.hand.some(c=>DEF[c.def].power===2)&&Math.random()<cpuMistakeRate("yesNoYesRate")): cpuFlipDecision(mantGain>(diff==="hard"? .8: -1.2), "yesNoFlip")) await useActivated(p,m,"s1-mantilga");
 }
 }
 if(DEF[m.def].fx==="d-godtree"&&!pl.godtreeUsed&&manaCount(p)<3&&pl.grave.length){
 /* 墓地トップの常時効果を失ってまでマナを増やす価値がある時だけ行う */
-if(diff==="easy"? pl.hand.some(c=>DEF[c.def].rank>manaCount(p)): cpuTopToManaGain(p)>(diff==="hard"? .3: -.6)) await useActivated(p,m,"d-godtree");
+if(diff==="easy"? (pl.hand.some(c=>DEF[c.def].rank>manaCount(p))&&Math.random()<cpuMistakeRate("graveSwapRate")): cpuFlipDecision(cpuTopToManaGain(p)>(diff==="hard"? .3: -1.4), "graveSwapFlip")) await useActivated(p,m,"d-godtree");
 }
 if((DEF[m.def].fx==="d-source"&&!pl.sourceUsed)||(DEF[m.def].fx==="ark"&&!pl.arkUsed)){
 /* 墓地のRANK0を横展開する。フィールドの最後の枠は、手札の通常召喚と
@@ -17767,7 +17901,7 @@ if(DEF[m.def].fx==="e-skull"&&!pl.skullUsed&&fieldList(p).length<3&&pl.mana.some
 /* スカル・キング：マナゾーンから横展開する。後払いミルでデッキを削るため、
    出てくるモンスターの価値とデッキ残量に見合う時だけ使う */
 const skullBest=Math.max.apply(null, pl.mana.filter(canGenericEffectSummon).map(c=>cpuManaSummonScore(p,c)));
-if(diff==="easy"? pl.deck.length>3: skullBest>(diff==="hard"? 2.2: 1.2)) await useActivated(p,m,"e-skull");
+if(diff==="easy"? pl.deck.length>3: cpuFlipDecision(skullBest>(diff==="hard"? 2.2: .2), "yesNoFlip")) await useActivated(p,m,"e-skull");
 }
 if(DEF[m.def].fx==="e-cyclops"&&!pl.cyclopsUsed&&fieldList(p).length<3&&pl.mana.some(canGenericEffectSummon)&&pl.hand.length>=3){
 /* サイクロプス・ランページ：手札2枚を捨ててマナゾーンから横展開する。
@@ -17792,7 +17926,7 @@ const cycWouldScore= cycFoes.length? cycFoes.some(t=>{ const fpC=effPower(1-p,t)
 let cycUse=false;
 if(diff==="easy") cycUse=pl.deck.length>cycMill;
 else if(diff==="hard") cycUse=pl.deck.length>cycMill+1 && (cycHasManaFx||cycHasAttacker||!cycWouldScore) && cpuManaSummonScore(p,cycBest)-cpuHandLoss(p,null,2)>1;
-else cycUse=pl.deck.length>cycMill+1 && pl.hand.length>=4 && (cycHasManaFx||cycHasAttacker||!cycWouldScore);
+else cycUse=pl.deck.length>cycMill+1 && cpuFlipDecision(cycHasManaFx||cycHasAttacker||!cycWouldScore, "yesNoFlip"); /* 普通：手札コストに見合わない場面でも使ってしまう／使うべき場面で見送る */
 if(cycUse) await useActivated(p,m,"e-cyclops");
 }
 }
@@ -17801,16 +17935,19 @@ if(DEF[m.def].fx==="e-warlock"&&!pl.warlockUsed&&destroyableFoes(p).length&&pl.d
    そのターン攻撃できなくなる。戦闘で倒せる相手なら攻撃を優先し、
    戦闘では届かない脅威にだけ効果を使う */
 const tW=cpuDestroyTarget(p,0,4);
-if(tW&&(diff==="easy"||cpuDestroyScore(p,tW)-1>cpuAttackScore(p,m,tW))){ aiTargetUid=tW.uid; if(diff==="easy"&&Math.random()<.35){ const wf=[...destroyableFoes(p)].sort((a,b)=>foeThreatValue(p,a)-foeThreatValue(p,b))[0]; if(wf) aiTargetUid=wf.uid; } await useActivated(p,m,"e-warlock"); aiTargetUid=null; }
+if(tW&&(diff==="easy"||cpuDestroyScore(p,tW)-1>cpuAttackScore(p,m,tW))){ aiTargetUid=tW.uid; await useActivated(p,m,"e-warlock"); aiTargetUid=null; }
 }
 }
 /* 重ねて召喚（ドライバ）：召喚権を消費するため、フィールドに空きがあり
    手札の通常召喚の方が価値が高い場合はそちらを優先し、重ね召喚は次に回す。
    フィールドが埋まっている場合やボックス・ドライバの完成は優先する */
 if(summonAvailable(pl)){
-const hiSt=pl.hand.findIndex(c=>!!stackTargetFor(p,c)&&(diff!=="easy"||DEF[c.def].rank<=1)); /* 弱い難易度はRANK2以上を召喚しないため、重ね召喚でもボックス・ドライバ（RANK3）は対象外 */
+const stackCands=pl.hand.map((c,i)=>({c,i})).filter(x=>!!stackTargetFor(p,x.c)&&(diff!=="easy"||DEF[x.c.def].rank<=1)); /* 弱い難易度はRANK2以上を召喚しないため、重ね召喚でもボックス・ドライバ（RANK3）は対象外 */
+const hiSt=stackCands.length? (diff==="easy"
+? cpuMistakePick([...stackCands].sort((a,b)=>cpuBodyValue(p,b.c)-cpuBodyValue(p,a.c)), "summonPick", p).i
+: stackCands[0].i): -1;
 if(hiSt>=0){
-let doStack=true;
+let doStack=!cpuRollMistake("stackSkip"); /* 弱い：重ね召喚できるのに通常召喚を選んでしまう */
 if(diff!=="easy"&&fieldList(p).length<3&&DEF[pl.hand[hiSt].def].fx!=="s1-boxdrv"){
 const siNow=cpuSummonPlan(p);
 if(siNow!==null&&siNow!==undefined&&siNow!==hiSt&&handCardBattleValue(p,pl.hand[siNow])>cpuBodyValue(p,pl.hand[hiSt])+3.5) doStack=false;
@@ -17827,12 +17964,12 @@ if(G.over) return;
 if(DEF[m.def].fx==="s1-ogrio"&&!pl.summonFxUsed[m.uid]){
 const ogFoes=fieldList(0);
 const ogGain=!ogFoes.length||ogFoes.some(t=>battleOutcomeOf(effPower(p,m,{foe:t,atk:true})+1,cpuFoeEff(p,t),battleReverseFor(m,t))>battleOutcomeOf(effPower(p,m,{foe:t,atk:true}),cpuFoeEff(p,t),battleReverseFor(m,t)));
-if(diff==="easy"? Math.random()<.75: (ogGain||diff==="normal")) await useActivated(p,m,"s1-ogrio");
+if(diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate"): (ogGain||diff==="normal")) await useActivated(p,m,"s1-ogrio");
 }
 }
 /* destruction effects：使うか・誰を狙うかは難易度別の破壊判断（cpuDestroyTarget）に従う。
-   弱い＝対象がいればその場で使うが、時々価値の低い対象へミスする。
-   普通＝目の前の脅威に使う（大型計画がある時はマナコストを残す）。
+   弱い＝対象がいればその場で使い、顕著に価値の低い対象へ使ってしまう。
+   普通＝目の前の脅威に使うが対象選びは少し雑で、コストの損得も甘い。
    上級＝簡単に突破できない相手のために温存し、価値の低い対象には使わない */
 for(const m of [...fieldList(p)]){
 if(G.over) return;
@@ -17855,16 +17992,15 @@ let worthIt=true;
 if(diff!=="easy"){
 if(dKind==="raven"||dKind==="d-samurai"){
 const sacLoss=Math.min.apply(null, fieldList(p).map(x=>fieldMonsterValue(p,x)-cpuGraveTopGain(p,x)*.8));
-worthIt=cpuDestroyScore(p,tgt)>sacLoss+(diff==="hard"? 1.2: 0);
+worthIt=cpuDestroyScore(p,tgt)>sacLoss+(diff==="hard"? 1.2: -1.5); /* 普通：犠牲に見合わない破壊でも切ってしまう */
 }else if(dKind==="s1-orca"){
-worthIt=cpuDestroyScore(p,tgt)>cpuHandLoss(p,x=>isABCard(x),2)+Math.max(0,cpuAttackScore(p,m,tgt))*.5+(diff==="hard"? 1: 0);
+worthIt=cpuDestroyScore(p,tgt)>cpuHandLoss(p,x=>isABCard(x),2)+Math.max(0,cpuAttackScore(p,m,tgt))*.5+(diff==="hard"? 1: -1.5);
 }else if(dKind==="e-warlock"){
 worthIt=cpuDestroyScore(p,tgt)-1>cpuAttackScore(p,m,tgt);
 }
 }
 if(worthIt){
 aiTargetUid=tgt.uid;
-if(diff==="easy"&&Math.random()<.35){ const wf=[...destroyableFoes(p)].sort((a,b)=>foeThreatValue(p,a)-foeThreatValue(p,b))[0]; if(wf) aiTargetUid=wf.uid; } /* 弱い難易度のミス：破壊を価値の低い対象へ使ってしまう */
 await useActivated(p,m,dKind); aiTargetUid=null;
 }
 }
@@ -17883,17 +18019,28 @@ if(diff!=="easy"){
 /* 普通・強い：全モンスター×全対象の攻撃をスコアで比べ、最善手から
    1回ずつ実行して盤面の変化（墓地トップ・破壊・反射等）を見て再評価する。
    割に合わない攻撃（不利な相打ち・自傷の大きいリバース勝利・
-   迎撃が得意なカードの無理な攻撃など）は見送って迎撃に構える */
+   迎撃が得意なカードの無理な攻撃など）は見送って迎撃に構える。
+   普通は攻撃対象の選び方が少し雑で、時々最善でない攻撃を選んだり
+   攻撃自体を見送ったりする（決着する攻撃だけは外さない）。強いは最善手のみ */
 const opts=cpuAttackOptions(p);
 if(!opts.length) break;
 const best=opts[0];
 const threshold=diff==="hard"? .4: 1.6;
 if(best.score<=threshold) break;
-if(!findOnField(p,best.m.uid)||!canAttackWith(p,best.m)) break;
-await resolveBattle(p, best.m, best.t);
+let chosenAtk=best;
+if(diff==="normal"&&best.score<50){
+if(cpuRollMistake("attackSkip")) break;
+chosenAtk=cpuMistakePick(opts.filter(o=>o.score>threshold).slice(0,4), "attackTarget", p)||best;
+}
+if(!findOnField(p,chosenAtk.m.uid)||!canAttackWith(p,chosenAtk.m)) break;
+await resolveBattle(p, chosenAtk.m, chosenAtk.t);
 await wait(300);
 continue;
 }
+/* 弱い：攻撃対象の選び方が顕著に雑。勝てる相手がいても負ける／相打ちになる
+   相手へ攻撃したり、攻撃自体を見送ったり、ダイレクトアタックできる場面で
+   モンスターへ攻撃したりする。ただし自傷・超過ダメージで即座にデッキが
+   尽きる自滅攻撃だけは選ばない */
 const attackers=fieldList(p).filter(m=>canAttackWith(p,m));
 if(!attackers.length) break;
 let acted=false;
@@ -17902,15 +18049,31 @@ if(G.over) break;
 if(!findOnField(p,m.uid)||!canAttackWith(p,m)) continue;
 const targets=legalAttackTargets(p,m);
 if(targets==="direct"){ if(apocFx(m)) continue;
+if(cpuRollMistake("attackSkip")) continue; /* ダイレクトアタックを見送ってしまう */
 await resolveBattle(p, m, null); acted=true; await wait(300); continue;}
-if(pegasusCanDirect(m)){ await resolveBattle(p, m, null); acted=true; await wait(300); continue;}
-if(ratCanDirect(m)){ const hasWin=targets.some(t=>{ const f=cpuBattleForecast(p,m,t); const rvT=battleReverseFor(m,t); return rvT? f.my<f.foe: f.my>f.foe; }); if(!hasWin){ await resolveBattle(p, m, null); acted=true; await wait(300); continue; } }
-const options=targets.map(t=>{ const f=cpuBattleForecast(p,m,t); return {t, tp:f.foe, my:f.my}; });
+if((pegasusCanDirect(m)||ratCanDirect(m))&&!cpuRollMistake("attackMistake")){
+await resolveBattle(p, m, null); acted=true; await wait(300); continue;
+}
+const options=targets.map(t=>{ const f=cpuBattleForecast(p,m,t); const rvT=battleReverseFor(m,t);
+const out=battleOutcomeOf(f.my,f.foe,rvT);
+const excess=Math.abs(f.my-f.foe);
+const selfLethal=(out<0&&!graveMods(p).shield&&excess>=pl.deck.length)
+||(out>0&&rvT&&excess>=pl.deck.length&&DEF[m.def].fx!=="phalanx"&&DEF[m.def].fx!=="mirror"&&!fieldList(p).some(x=>DEF[x.def].fx==="gardner"));
+return {t, tp:f.foe, my:f.my, out, selfLethal}; }).filter(o=>!o.selfLethal);
+if(!options.length) continue;
 let pick=null;
-const isWin=o=>{ const rvT=battleReverseFor(m, o.t); return rvT? o.my<o.tp: o.my>o.tp; };
-const winnable=options.filter(isWin);
-if(winnable.length&&Math.random()<.88) pick=winnable[0].t;
-else if(Math.random()<.3) pick=options[Math.floor(Math.random()*options.length)].t;
+const winnable=options.filter(o=>o.out>0).sort((a,b)=>cpuDestroyScore(p,b.t)-cpuDestroyScore(p,a.t));
+const nonWinnable=options.filter(o=>o.out<=0);
+if(winnable.length){
+if(cpuRollMistake("attackMistake")){
+if(nonWinnable.length&&Math.random()<.7) pick=nonWinnable[Math.floor(Math.random()*nonWinnable.length)].t;
+else if(!cpuRollMistake("attackSkip")) pick=cpuMistakePick(winnable, "attackTarget", p).t;
+}else{
+pick=cpuMistakePick(winnable, "attackTarget", p).t;
+}
+}else if(Math.random()<.45){
+pick=options[Math.floor(Math.random()*options.length)].t; /* 勝てない相手へ無理に攻撃してしまう */
+}
 if(pick){ await resolveBattle(p, m, pick); acted=true; await wait(300);}
 }
 if(!acted) break;
@@ -18620,16 +18783,16 @@ applyTutorBlink(); /* チュートリアル中は選んで欲しい選択肢ボ�
 });
 }
 /* CPU側の二択判断（askYesNo の side=1 とファイナル・サモンの回収判断に使う）。
-   通常・上級は発動を選ぶ（発動可否の精密な判断は呼び出し側の戦闘予測等が担う）。
-   弱い難易度では時々見送る。ファイナル・サモンの回収は基本的に行う。 */
+   弱いは損得を見ずに発動したり見送ったりし、普通は効果の内容と盤面で
+   判断するが時々判断を反転させ（コストを払いすぎる／払うべき場面で払わない）、
+   強いは的確に判断する。 */
 function aiPick(title, options, sub){
 if(!options||!options.length) return undefined;
 const yesOpt=options.find(o=>o.value==="yes"), noOpt=options.find(o=>o.value==="no");
 if(yesOpt&&noOpt){
 const diff=G? G.diff: "normal";
-if(diff==="easy") return Math.random()<.7? "yes": "no"; /* 弱い：使える任意効果は基本その場で使うが、時々見落とす */
-/* 普通・強い：効果の内容と盤面（コスト・墓地トップ・リバースの有利不利等）で発動可否を決める */
-try{ return cpuYesNoDecision(title||"", sub||"")? "yes": "no"; }catch(e){ return "yes"; }
+if(diff==="easy") return Math.random()<cpuMistakeRate("yesNoYesRate")? "yes": "no";
+try{ return cpuFlipDecision(cpuYesNoDecision(title||"", sub||""), "yesNoFlip")? "yes": "no"; }catch(e){ return "yes"; }
 }
 return options[0].value;
 }
@@ -19383,23 +19546,48 @@ loadFieldDesign();
    （buildDeck）で扱う。盤面背景はプレイヤーが選択できるフィールドデザイン
    （Agent Bonclarsを除く）からランダムに1つ選び、テーマ曲が相手準拠の時は
    そのフィールドの曲を流す（startGame側）。
-   構築の目安：RANK0が12枚前後／RANK1が10枚前後／RANK2が6枚前後／
-   RANK3が2枚前後（合計30枚）、【マナ・ソウル】10〜14枚、墓地効果4種類以上、
-   【ファイナル・サモン】1枚まで、同名3枚まで（RANK3は各1枚まで）、
+   構築条件（全難易度共通）：合計30枚、【マナ・ソウル】10〜14枚、墓地効果
+   4種類以上、【ファイナル・サモン】1枚まで、同名3枚まで（RANK3は各1枚まで）、
    Storage 1は所持枚数まで。名称指定の関連カード（アポカリプス／
    エイリアン／ゴルゴン／ヴェノム／ドライバ／ドラゴン／ジークペア等）は
    まとめて投入するかどうかを抽選し、投入する場合は相方も必ず入れる
    （「◯◯の効果でしか召喚できない」カードが単独で入ることはない）。
-   【リバース・バトル】のカードは、約2割の確率で引く「リバース型」の時だけ
-   まとめて投入し、その場合は低POWER・反射効果など相性のいいカードで固め、
+   【リバース・バトル】のカードは「リバース型」の時だけまとめて投入し、
+   その場合は低POWER・反射効果など相性のいいカードで固め、
    【アタック・ブースト】／【ウィーク・ダウン】は入れない。通常型には
    【リバース・バトル】のカードを入れない。
+   デッキ自体の強さは難易度で変える（サンプルデッキA〜Eの内容は変えない）：
+   強い＝RANK0/1/2/3が12/10/6/2枚前後で関連カードも積極的に入れる従来通り。
+   普通＝14/10/5/1枚前後で高RANKと関連カードを控えめにし、
+   弱い＝16/10/3/1枚前後で低RANK・低POWER中心、関連カードと
+   【マナ・ソウル】も少なめにする。いずれも上の構築条件は満たす。
    隠しデッキ：フィールドデザイン「Agent Bonclars」解放済みの場合のみ、
-   10%の確率でAgent Bonclars全10種を3枚ずつ入れたデッキ＋
-   Agent Bonclarsフィールドになる。「もう一度対戦」では組み直さず、直前の
-   即席デッキ（隠しデッキだった場合はその隠しデッキ）をそのまま引き継ぐ
+   難易度ごとの確率（弱い3%／普通6%／強い10%）でAgent Bonclars全10種を
+   3枚ずつ入れたデッキ＋Agent Bonclarsフィールドになる。
+   「もう一度対戦」では組み直さず、直前の即席デッキ（隠しデッキだった
+   場合はその隠しデッキ）をそのまま引き継ぐ
    （startGame 側で lastImprovised から復元する） */
 /* IMPROVISED-BEGIN */
+/* 即席デッキの難易度別調整用定数。quotas＝RANK0〜3の枚数配分の基本値
+   （合計30枚のまま少しだけずらす範囲が quotaMin〜quotaMax）、
+   manaTargets＝マナ・ソウルの目標枚数の候補、groupRate＝関連カードの
+   グループ投入率への倍率、reverseRate＝リバース型を引く確率、
+   hiddenRate＝隠しデッキ（Agent Bonclars）の確率、
+   storageWeight＝集めたStorage 1カードの出やすさ、
+   finalWeight＝ファイナル・サモン持ちの出やすさ、
+   synergyWeight＝リバース型で相性のいいカードの出やすさ */
+const IMPROVISED_DIFFICULTY_TUNING={
+easy:{quotas:[16,10,3,1], quotaMin:[15,9,2,0], quotaMax:[17,11,4,2],
+manaTargets:[10,10,11,11], groupRate:.45, reverseRate:.08, hiddenRate:.03,
+storageWeight:.8, finalWeight:.7, synergyWeight:1.2},
+normal:{quotas:[14,10,5,1], quotaMin:[13,9,4,0], quotaMax:[15,11,6,2],
+manaTargets:[10,11,11,12,12], groupRate:.75, reverseRate:.14, hiddenRate:.06,
+storageWeight:1.1, finalWeight:1.2, synergyWeight:1.8},
+hard:{quotas:[12,10,6,2], quotaMin:[11,9,5,1], quotaMax:[13,11,7,3],
+manaTargets:[10,11,12,12,13,13,14], groupRate:1, reverseRate:.2, hiddenRate:.10,
+storageWeight:1.35, finalWeight:2, synergyWeight:2.4}
+};
+function improvisedTuning(diff){ return IMPROVISED_DIFFICULTY_TUNING[diff]||IMPROVISED_DIFFICULTY_TUNING.normal; }
 /* 関連カードのグループ：members は [カードID, 最小枚数, 最大枚数, 任意か]。
    任意でない相方を所持していないグループは投入しない。任意の相方は
    所持していれば一緒に入れる。rev はリバース型でも投入してよいか、
@@ -19431,17 +19619,20 @@ const pool=[], seen={};
 STORAGE1.forEach(function(c){ const cap=Math.min(c.rank===3?1:3, ownedCards[c.id]||0); if(cap>0) pool.push({card:c, cap:cap, storage:true}); });
 return pool;
 }
-/* RANKごとの枚数：基本は12／10／6／2で、合計30枚のまま少しだけずらす */
-function improvisedQuotas(){
-const q=[12,10,6,2], mn=[11,9,5,1], mx=[13,11,7,3];
+/* RANKごとの枚数：難易度ごとの基本配分から、合計30枚のまま少しだけずらす。
+   弱い・普通ほど低RANKが多く高RANKが少ない（デッキ自体が弱くなる） */
+function improvisedQuotas(diff){
+const t=improvisedTuning(diff);
+const q=t.quotas.slice(), mn=t.quotaMin, mx=t.quotaMax;
 const shifts=[[0,1],[1,0],[1,2],[2,1],[2,3],[3,2],[0,2],[2,0]];
 const n=Math.random()<0.45?0:(Math.random()<0.7?1:2);
 for(let i=0;i<n;i++){ const s=shifts[impRnd(shifts.length)]; if(q[s[0]]>mn[s[0]]&&q[s[1]]<mx[s[1]]){ q[s[0]]--; q[s[1]]++; } }
 return q;
 }
-function improvisedAttempt(pool, byId){
-const reverse=Math.random()<0.2; /* 約2割は【リバース・バトル】型 */
-const quotas=improvisedQuotas();
+function improvisedAttempt(pool, byId, diff){
+const tune=improvisedTuning(diff);
+const reverse=Math.random()<tune.reverseRate; /* リバース・バトル型を引く確率も難易度で変える */
+const quotas=improvisedQuotas(diff);
 const counts={}, locked={}, rankUsed=[0,0,0,0];
 let finalUsed=0, total=0;
 function cnt(id){ return counts[id]||0; }
@@ -19473,7 +19664,7 @@ if(canAdd(e,n)) add(e,n,true);
 impShuffle(IMPROVISED_GROUPS.slice()).forEach(function(g){
 if(reverse&&!g.rev) return;
 if(!reverse&&g.onlyRev) return;
-if(Math.random()>=g.p) return;
+if(Math.random()>=g.p*tune.groupRate) return; /* 関連カードのまとまりも難易度が低いほど崩れる */
 const plan=[], planRank=[0,0,0,0];
 let planFinal=0;
 for(const m of g.members){
@@ -19489,7 +19680,7 @@ plan.push([e,n]);
 plan.forEach(function(pn){ add(pn[0],pn[1],true); });
 });
 /* 残りを重み付き抽選で埋める */
-const manaTarget=[10,11,12,12,13,13,14][impRnd(7)]; /* 【マナ・ソウル】の目標枚数（10〜14枚） */
+const manaTarget=tune.manaTargets[impRnd(tune.manaTargets.length)]; /* マナ・ソウルの目標枚数（10〜14枚の範囲で難易度が低いほど少なめ） */
 while(total<30){
 const remaining=30-total;
 const tc=typeCounts();
@@ -19505,14 +19696,14 @@ const c=e.card;
 if(cnt(c.id)>=e.cap||rankUsed[c.rank]>=quotas[c.rank]||excluded(c)) continue;
 if(c.grave[0]==="final"&&finalUsed>=1) continue;
 let w=[1,0.5,0.28][cnt(c.id)]||0.28; /* 同名は増えるほど入りにくくして種類を広げる */
-if(e.storage) w*=1.35; /* 集めたStorage 1のカードは少し出やすくする */
+if(e.storage) w*=tune.storageWeight; /* 集めたStorage 1のカードの出やすさ（難易度が低いほど控えめ） */
 if(c.grave[0]==="mana"){
 if(manaNeed>0) w*=manaNeed>=remaining*0.55?4:2.2;
-else w*=0.25;
+else w*=diff==="hard"? 0.25: 0.06; /* 目標を超えたら、弱い・普通はマナ・ソウルを増やさない */
 if(hasManaFx) w*=1.25;
 }else if(manaNeed>=remaining) w*=0.05; /* 残り全部【マナ・ソウル】でないと目標に届かない時 */
 if(!tc[c.grave[0]]) w*=typeKinds<5?1.8:1.2; /* 墓地効果の種類を広げる */
-if(c.grave[0]==="final"&&finalUsed===0) w*=2;
+if(c.grave[0]==="final"&&finalUsed===0) w*=tune.finalWeight;
 if(refTypes[c.grave[0]]) w*=1.5;
 if(IMPROVISED_REFERENCERS[c.id]&&(tc[IMPROVISED_REFERENCERS[c.id]]||0)>=3) w*=1.6;
 if(c.grave[0]==="resurrect"&&hasResFx) w*=1.5;
@@ -19522,9 +19713,12 @@ let p=c.power;
 if(c.id==="c-phalanx") p=1; /* 【リバース・バトル】発動中は元々のPOWERが1になる */
 else if(c.id==="c-gabriela"||c.id==="s1-plusdrv"||c.id==="s1-minusdrv"||c.id==="s1-boxdrv") p=2; /* 【リバース・バトル】の影響を受けない */
 w*=[0,3,2,1,0.35,0.15,0.08][Math.min(p,6)]; /* 低POWERほど入りやすい */
-if(IMPROVISED_REVERSE_SYNERGY.indexOf(c.id)>=0) w*=2.4;
+if(IMPROVISED_REVERSE_SYNERGY.indexOf(c.id)>=0) w*=tune.synergyWeight;
 }else{
-w*=0.8+0.08*c.power;
+/* 同じRANKでも、難易度が低いほど低POWERのカードが入りやすい */
+if(diff==="easy") w*=Math.max(.25, 1.15-0.09*c.power);
+else if(diff==="normal") w*=0.95+0.02*c.power;
+else w*=0.8+0.08*c.power;
 if(c.rank===2&&c.power<=1) w*=0.55;
 }
 items.push({e:e,w:w});
@@ -19603,12 +19797,12 @@ if(res.reverse){ if(reverseN<4) score+=(4-reverseN)*3; }
 else if(reverseN>0) score+=reverseN*3;
 return score;
 }
-function buildImprovisedCounts(){
+function buildImprovisedCounts(diff){
 const pool=improvisedPool();
 const byId={}; pool.forEach(function(e){ byId[e.card.id]=e; });
 let best=null, bestScore=Infinity;
 for(let i=0;i<80;i++){
-const res=improvisedAttempt(pool,byId);
+const res=improvisedAttempt(pool,byId,diff);
 const score=improvisedScore(res,byId);
 if(score<bestScore){ best=res; bestScore=score; }
 if(score===0) break;
@@ -19616,19 +19810,22 @@ if(score===0) break;
 return best;
 }
 /* 対戦開始時に呼ぶ：DECKS.I を組み直し、使うフィールドデザインを返す。
-   フィールドデザイン「Agent Bonclars」解放済みの場合のみ、10%の確率で
-   隠しデッキ（Agent Bonclars全10種×3枚＋Agent Bonclarsフィールド）になる。
+   デッキの強さは現在の難易度設定（SET.diff）で決まる。
+   フィールドデザイン「Agent Bonclars」解放済みの場合のみ、難易度ごとの
+   確率で隠しデッキ（Agent Bonclars全10種×3枚＋Agent Bonclarsフィールド）になる。
    通常時はプレイヤーが選択できるフィールドデザイン（Agent Bonclarsを
    除く）からランダムに1つ選ぶ */
 function prepareImprovisedCpuDeck(){
+const diff=(typeof SET!=="undefined"&&SET.diff)||"normal";
+const tune=improvisedTuning(diff);
 const bonField=FIELD_DESIGNS.find(function(d){ return d.id==="BONCLARS"; });
-const hidden=!!(bonField&&fieldDesignUnlocked(bonField)&&Math.random()<0.10);
+const hidden=!!(bonField&&fieldDesignUnlocked(bonField)&&Math.random()<tune.hiddenRate);
 let counts, field;
 if(hidden){
 counts={}; AGENT_BONCLARS.forEach(function(c){ counts[c.id]=3; });
 field=bonField;
 }else{
-counts=buildImprovisedCounts().counts;
+counts=buildImprovisedCounts(diff).counts;
 const fields=FIELD_DESIGNS.filter(function(d){ return d.id!=="BONCLARS"&&fieldDesignUnlocked(d); });
 field=fields[impRnd(fields.length)]||FIELD_DESIGNS[0];
 }
