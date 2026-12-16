@@ -7018,6 +7018,7 @@ applyTutorBlink(); /* チュートリアル中は、次にタップして欲し�
 /* ---- 旧中央パネルを廃止：処理の案内は「通知ウィンドウ（フェードアウト）」、
    カード詳細は「詳細モーダル」、盤面タップ操作の案内は「細い案内バー」で出す ---- */
 let detailState = null; /* {side, uid, onField} 開いているカード詳細 */
+let detailRenderedKey = null; /* 直前に描画した詳細の対象キー。同じカードの詳細を再描画する時は固有効果欄とパネルのスクロール位置を引き継ぐ（フェイズバナー等、裏で進む処理の再描画で読みかけの位置が先頭へ戻らないようにするため） */
 let resultWinner = null; /* 終了時の勝者（結果モーダル表示中） */
 let noticeTimer = null;
 /* 解説ウィンドウの表示位置：対戦中は操作中のカードの側によらず、パネルの
@@ -7163,6 +7164,7 @@ if(allowed>120) panel.style.maxHeight=allowed+"px";
 function showDetail(side, inst, onField){
 playSe("select"); /* 選択音：カード詳細モーダルを開く */
 hideArtZoomNow();
+if(!$("#detailModal").classList.contains("on")) detailRenderedKey=null; /* 新規に開く時はスクロールを先頭から（開いたまま別カードへ切り替える時は対象キーの違いで先頭へ戻る） */
 detailState={side:side, uid:inst.uid, onField:!!onField, kind:onField? "field": "hand"};
 noticeSide=side; /* 互換のため保持（解説ウィンドウの位置は相手のマナゾーンとフィールドゾーンの中間で固定） */
 $("#detailModal").classList.add("on");
@@ -7176,6 +7178,7 @@ function showDetailCard(side, inst, fromMana, fromGrave, opts){
 if(!inst) return;
 playSe("select"); /* 選択音：カード詳細モーダルを開く */
 hideArtZoomNow();
+if(!$("#detailModal").classList.contains("on")) detailRenderedKey=null; /* 新規に開く時はスクロールを先頭から（開いたまま別カードへ切り替える時は対象キーの違いで先頭へ戻る） */
 /* opts.closeBtn=true の時（デッキ編集画面／カードパック開封結果から開いた詳細）は、
    カードイラストの下に「閉じる」ボタンを置き、閉じる操作はそのボタンからのみ行う
    （タップで閉じる共通判定は closeBtn の間だけ無効化する。呼び出し側を参照） */
@@ -7189,6 +7192,7 @@ function closeDetail(){
 playSe("cancel"); /* キャンセル音：カード詳細モーダルを閉じる */
 hideArtZoomNow();
 detailState=null;
+detailRenderedKey=null; /* 次に開く時はスクロールを先頭から */
 $("#detailModal").classList.remove("on");
 syncDetailModalClass();
 /* 手札の選択・攻撃側の選択は保持する（閉じた後にフィールド枠タップで召喚、相手タップで攻撃ができる） */
@@ -7242,11 +7246,11 @@ activatedButtons(0, inst).forEach(b=>btns.push({label:b.label, cls:(b.cls||"smal
 }
 return btns;
 }
-function closeDetailSilent(){ hideArtZoomNow(); detailState=null; $("#detailModal").classList.remove("on"); syncDetailModalClass(); }
+function closeDetailSilent(){ hideArtZoomNow(); detailState=null; detailRenderedKey=null; $("#detailModal").classList.remove("on"); syncDetailModalClass(); }
 function renderDetail(){
 const panel=$("#detailPanel"); if(!panel) return;
 syncDetailModalClass();
-if(!detailState){ return; }
+if(!detailState){ detailRenderedKey=null; return; }
 if(!G && detailState.kind!=="list"){ return; } /* デッキ確認など一覧（kind:"list"）から開く詳細は、対戦開始前（G=null）でも表示できる */
 let f=null, inst=null;
 if(detailState.kind==="list"){ inst=detailState.inst; if(!inst){ closeDetailSilent(); return; } }
@@ -7290,6 +7294,15 @@ const artHtml = maskedDetail
    イラストの真下に表示され、説明文が長くてもスクロールせずに押せる */
 const closeBtnHtml=detailState.closeBtn? '<button type="button" data-dclose="1">閉じる</button>':"";
 const btnsHtml=(btns.length||closeBtnHtml)? '<div class="dm-btns">'+btns.map((b,i)=>'<button type="button" class="'+(b.cls||"")+'" data-dbtn="'+i+'"'+(b.disabled?" disabled":"")+'>'+esc(b.label)+'</button>').join("")+closeBtnHtml+'</div>':"";
+/* 同じカードの詳細を開いたまま裏で処理が進んで再描画される場合（相手ターン中の
+   フェイズバナー差し込み等）は、作り直しで消える固有効果欄とパネルのスクロール
+   位置を控えて描画後に戻し、読みかけの位置を維持する。別カードへ切り替えた時や
+   新規に開いた時は対象キーが変わるため先頭から表示する */
+const detailKey=[detailState.kind, side, inst.uid, detailState.fromMana?1:0, detailState.fromGrave?1:0, detailState.closeBtn?1:0].join("|");
+const keepDetailScroll = detailRenderedKey===detailKey;
+const prevFxEl = keepDetailScroll? panel.querySelector(".d-txt-fx"): null;
+const prevFxScroll = prevFxEl? prevFxEl.scrollTop: 0;
+const prevPanelScroll = keepDetailScroll? panel.scrollTop: 0;
 panel.innerHTML='<div class="dm-head"><div class="d-name">'+(maskedDetail? "？？？": esc(d.name)+(isStacked(inst)? '<span class="d-stack">＋'+inst.under.length+'枚</span>':""))+'</div></div>'
 +'<div class="dm-body"><div class="dm-left">'+artHtml+btnsHtml+'</div>'
 +'<div class="dm-info"><div class="d-meta">'+(maskedDetail? "RANK ？／POWER ？": "RANK "+d.rank+"／POWER "+d.power+(onField?(' → 現在 '+curPower):''))+'</div>'
@@ -7303,6 +7316,14 @@ panel.querySelectorAll("[data-dbtn]").forEach(el=>{ el.onclick=()=>{ const b=btn
 panel.querySelectorAll("[data-dclose]").forEach(el=>{ el.onclick=e=>{ e.stopPropagation(); closeDetail(); };}); /* イラスト下の「閉じる」ボタン：ここから詳細を閉じる */
 const zoomArt=panel.querySelector(".dm-zoomable");
 if(zoomArt) zoomArt.onclick=e=>{ e.stopPropagation(); openArtZoom(d); };
+detailRenderedKey=detailKey;
+if(keepDetailScroll){
+const fxEl=panel.querySelector(".d-txt-fx");
+if(fxEl && prevFxScroll) fxEl.scrollTop=prevFxScroll;
+if(prevPanelScroll) panel.scrollTop=prevPanelScroll;
+} else {
+panel.scrollTop=0; /* 新規表示・別カードへの切り替えは先頭から（固有効果欄は作り直しで先頭になる） */
+}
 }
 /* ---- カードイラストの拡大表示 ----
    詳細画面のイラストをタップするとイラストのみを画面いっぱいに表示し、
@@ -17340,7 +17361,8 @@ return true;
 /* 攻撃1回の得を点数化する。t が null ならダイレクトアタック。
    勝敗だけでなく、超過ダメージ（シールド／反射／リバースの自傷）、
    破壊される側の墓地トップ、受け効果（ギャンダムの反撃・ヴァルザードの
-   破壊無効・ぷにスライム／スタチューの耐久・入れ替え系）、攻撃宣言の
+   破壊無効・ぷにスライム／スタチューの耐久・入れ替え系）、破壊された時の
+   反撃（ガレルト等のミル・フォンダの破壊・アルヴィンの蘇生）、攻撃宣言の
    たびに削られる効果（古木の巫女／シュテンマル）、破壊した時の追加効果
    （ファルコン／プリズナー／リブレ／タイガー／ラビット等）まで含める */
 function cpuAttackScore(p, m, t){
@@ -17369,6 +17391,25 @@ const ownShield=graveMods(p).shield;
 const reflectOwn=rev&&(DEF[m.def].fx==="phalanx"||DEF[m.def].fx==="mirror"||fieldList(p).some(x=>DEF[x.def].fx==="gardner"));
 const destroyGain=cpuDestroyScore(p,t);
 const ownLoss=fieldMonsterValue(p,m)*.85-cpuGraveTopGain(p,m)*.8;
+/* 相手が「相手の攻撃を受けて破壊された時」の効果で反撃してくる分の損失。
+   ガレルト／苔むす森狼／マナ・スプレッド／妖霧の沼主のミルはデッキ＝ライフを
+   直接削るため、残りデッキが少ない時ほど重く、ミルで尽きる攻撃は自滅として扱う。
+   裏側の相手は中身が分からないため数えない */
+const retaliationPenalty=()=>{
+if(t.setDown) return 0;
+const tfx=DEF[t.def].fx;
+let pen=0, mill=0;
+if(tfx==="garelto"||tfx==="d-wolf"||tfx==="spread") mill=2;
+else if(tfx==="s1-numushi") mill=foe.grave.filter(c=>c.def==="s1-numushi").length+1;
+if(mill){
+pen+=mill*(pl.deck.length<=8? 2.4: 1.5);
+if(mill>=pl.deck.length) pen+=60; /* 反撃ミルでデッキが尽きる攻撃はしない */
+}
+if(tfx==="alvin"&&manaCount(1-p)>=1&&foe.grave.some(c=>DEF[c.def].rank===0)) pen+=2.2;
+if(tfx==="s1-fonda"&&foe.hand.length>=2) pen+=ownLoss*.45; /* 手札2枚で攻撃側を破壊される可能性 */
+if(tfx==="s1-risen") pen+=foe.grave.filter(c=>c.def==="s1-haizen").length*1.7;
+return pen;
+};
 if(f.unknown) score-=1.2; /* 裏側は受け効果が読めない分だけ割り引く */
 /* 相手が戦闘で破壊されずに残る受け効果 */
 const foeSurvives=(DEF[t.def].fx==="s1-puni"&&t.puniGuardTurn!==G.turnsTaken)
@@ -17383,7 +17424,9 @@ if(!reflectOwn){
 score-=excess*(pl.deck.length<=8? 2.6: 1.9);
 if(excess>=pl.deck.length) score-=80; /* 自傷で敗北する攻撃はしない */
 }else score+=excess*2.1;
-}else if(!foeShield){
+}else if(!foeShield&&!apocFx(m)){
+/* アポカリプス系統の攻撃ダメージは常に0のため、シールドが無くても
+   超過ダメージ分は得に数えない（破壊できる分だけを評価する） */
 score+=excess*2.1;
 if(excess>=foe.deck.length) score+=100;
 }
@@ -17395,7 +17438,7 @@ score+=destroyGain*.25; /* 手札2枚を切らせる圧力としてだけ評価�
 }else if(swapGuard){
 score+=destroyGain*.35; /* 入れ替えで逃げられる可能性を割り引く */
 }else{
-score+=destroyGain*.9;
+score+=destroyGain*.9-retaliationPenalty();
 const fx=DEF[m.def].fx;
 if(fx==="falcon"&&pl.hand.some(c=>DEF[c.def].rank===0&&c.def!=="a-falcon")) score+=2;
 if((fx==="e-prisoner"||fx==="s1-libre")&&pl.mana.some(canGenericEffectSummon)&&fieldList(p).length<3) score+=2.2;
@@ -17408,7 +17451,7 @@ if(DEF[t.def].fx==="s1-goliath") score+=1.6; /* 攻撃を受けるたびPOWER－
 }else if(out===0){
 /* 相打ち：相手の脅威と自分の損失、双方の墓地トップで比べる */
 if(foeSurvives) score+=DEF[t.def].fx==="gandum"? -ownLoss: -2;
-else score+=destroyGain*.85-ownLoss+(doomSoon? 2.4: 0);
+else score+=destroyGain*.85-ownLoss+(doomSoon? 2.4: 0)-((valzardGuard&&destroyGain>5)? 0: retaliationPenalty());
 if(valzardGuard&&destroyGain>5) score-=destroyGain*.4;
 }else{
 /* 負ける戦闘：原則しない。ベアフレアの追撃や、破壊された時の
@@ -18026,9 +18069,18 @@ const opts=cpuAttackOptions(p);
 if(!opts.length) break;
 const best=opts[0];
 const threshold=diff==="hard"? .4: 1.6;
-if(best.score<=threshold) break;
+/* 普通：互いの場が1体ずつで、勝てる戦闘がある場合は、シールドや
+   アポカリプスのダメージ0・反撃ミルで評価が低くても攻撃して盤面を進める。
+   閾値や見送りミスで何ターンも攻撃しない膠着を避けるためで、反撃で
+   自滅する攻撃（スコアが大きく負）は除く */
+let stalemateBreak=false;
+if(diff==="normal"&&best.t&&best.score>-2&&fieldList(p).length===1&&fieldList(1-p).length===1){
+const bf=cpuBattleForecast(p,best.m,best.t);
+stalemateBreak=battleOutcomeOf(bf.my,bf.foe,battleReverseFor(best.m,best.t))>0;
+}
+if(best.score<=threshold&&!stalemateBreak) break;
 let chosenAtk=best;
-if(diff==="normal"&&best.score<50){
+if(diff==="normal"&&best.score<50&&!stalemateBreak){
 if(cpuRollMistake("attackSkip")) break;
 chosenAtk=cpuMistakePick(opts.filter(o=>o.score>threshold).slice(0,4), "attackTarget", p)||best;
 }
