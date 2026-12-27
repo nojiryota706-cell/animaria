@@ -236,8 +236,11 @@ color:#6376a5; letter-spacing:.04em; text-indent:.04em; line-height:1.4; padding
 .slot.filled{border-style:solid; border-color:#41588f;}
 .slot.selectable{border-color:var(--gold); box-shadow:0 0 0 2px rgba(217,180,91,.45); cursor:pointer;}
 /* 召喚する場所の選択中：召喚できるマス（空きマス／コストに含めて空けるマス／重ね先）は
-   白く明滅させ、タップでそのマスへ召喚する。「やめる」ボタンの案内バーは出さず、
-   明滅しているところ以外をタップするとキャンセルする（取り消し可能な召喚のみ）。
+   白く明滅させ、タップでそのマスへ召喚する。相手フィールドゾーンあたりに
+   「召喚する場所を選んでください」の案内バー（取り消し可能な召喚では
+   「やめる」ボタン付き）を出し、明滅しているところ以外をタップしても
+   キャンセルにはならない（誤タップで取り消してしまうのを防ぐため。
+   取り消しは「やめる」ボタンだけ）。
    コストに含めたフィールドのモンスターがいるマスは、イラストの明度を
    周り（選択肢以外の choice-dim と同じ明度.58）まで下げた上で、イラストの
    上に白い光の層（.summon-slot-pulse）を重ねて明滅させる。スロット自体の
@@ -353,7 +356,7 @@ opacity:calc(var(--bw,0)*.94);}
 #game.burst-dim .board::before,#game.burst-dim #fieldArea::before,#game.burst-dim .board::after{filter:brightness(var(--bb)) saturate(var(--bs)); transition:opacity 1.5s ease;}
 #game.burst-dim .board{border-color:rgba(65,88,143,calc(var(--bb)*.85));}
 #game.burst-dim .slot:not(.burst-keep),#game.burst-dim .side-label,#game.burst-dim .cpu-hand img,#game.burst-dim .handcard,#game.burst-dim .hand-empty,#game.burst-dim .topbar,#game.burst-dim .actionbar>*,#game.burst-dim #modeBar{filter:brightness(var(--bb)) saturate(var(--bs)); transition:none;}
-/* フェニックスの大技→【リザレクション】のマナコスト選択（「マナコスト：マナカードをタップで選択」）の案内バーは、暗転中でも明度を落とさない（.burst-bright は syncModeBar が付ける）。自分のマナゾーンのカードも manaSlot が .burst-keep を付けて元の明るさで表示する。続く召喚するマスの選択で召喚可能で白く明滅しているマスも、fieldSlot が .burst-keep を付けて明度を落とさない（上の .slot:not(.burst-keep) の除外で効く） */
+/* フェニックスの大技→【リザレクション】のマナコスト選択と続く召喚するマスの選択（「召喚する場所を選んでください」＋「やめる」）の案内バーは、暗転中でも明度を落とさない（.burst-bright は syncModeBar が付ける）。自分のマナゾーンのカードも manaSlot が .burst-keep を付けて元の明るさで表示する。召喚するマスの選択で召喚可能で白く明滅しているマスも、fieldSlot が .burst-keep を付けて明度を落とさない（上の .slot:not(.burst-keep) の除外で効く） */
 #game.burst-dim #modeBar.burst-bright{filter:none;}
 /* オーディンの大技発動後、攻撃／ターン終了まで画面が暗くなっている間も、「戦闘フェイズへ」ボタンだけは暗くせず元の明るさで表示する（.burst-dim-odin は applyBeastBurstDim がオーディンの暗転中だけ #game に付ける。アクションバー自体ではなく中の要素へ暗転をかけているのは、このボタンだけを外せるようにするため。「ターン終了」ボタンや「処理中…」表示は従来通り暗くなる） */
 #game.burst-dim.burst-dim-odin .actionbar>button[data-act="toBattle"]{filter:none;}
@@ -3536,6 +3539,16 @@ animation:deckLossFloat 1.65s ease-out forwards;}
 #notice .nt-msg:empty{display:none;}
 #notice .nt-sub{color:var(--ink); font-size:12.5px; line-height:1.6; margin-top:5px;}
 #notice .nt-sub:empty{display:none;}
+/* 召喚する場所を選ぶ場面では、案内バー（「やめる」ボタン付き別ウィンドウ）が
+   相手フィールドゾーンの中心あたりに出るため、解説ウィンドウとぶつからないよう
+   解説ウィンドウ自体を一回り小さくする（.nt-compact は positionNoticePanel
+   が付け、パネルの下端が案内バーの上端より上へ収まるよう中心も寄せる）。
+   案内バーが相手フィールドゾーンの下端や自分フィールドゾーン上に出る場面
+   （召喚コスト・自分フィールド／手札のカード選択・マナコスト）では、
+   解説ウィンドウは通常の大きさのまま、案内バーにぶつかる場合だけ中心を寄せる */
+#notice.nt-compact .nt-panel{width:min(360px,92vw); padding:10px 14px 9px;}
+#notice.nt-compact .nt-msg{font-size:15px;}
+#notice.nt-compact .nt-sub{font-size:11px; line-height:1.5; margin-top:4px;}
 /* 解説ウィンドウの表示位置は対戦中は常に「相手のマナゾーンとフィールドゾーンの
    中間」で固定する（操作中のカードの側では切り替えない）。nt-low／detail-open／
    cost-openクラスは既存コードとの互換のため残すが、位置には影響しない */
@@ -3556,12 +3569,27 @@ animation:deckLossFloat 1.65s ease-out forwards;}
 #fxNote.on{opacity:1;}
 body:not(.in-battle) #fxNote.on{opacity:0;}
 #fxNote .fxn-panel{pointer-events:none; background:rgba(10,18,42,.78); border:1.5px solid rgba(217,180,91,.85); border-radius:12px; padding:8px 14px; text-align:center; font-size:13.5px; font-weight:800; line-height:1.5; color:#ffe9a8; box-shadow:0 10px 30px rgba(0,0,0,.55); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);}
-/* ---- 盤面タップ操作中だけ出る細い案内バー（ステージ中央に重ねて表示） ---- */
-#modeBar{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:40; display:none; align-items:center; gap:8px; max-width:94%;
+/* ---- 盤面タップ操作中だけ出る細い案内バー（別ウィンドウ） ----
+   既定はステージ中央。相手フィールドゾーンのカードを選ぶ場面
+   （効果対象・攻撃対象）では、対象を覆わないようこの位置のままにする。
+   width:max-content は、left:50% のままだと使える幅が右半分だけになり
+   案内文が不必要に折り返してしまうため（上限は max-width:94%） */
+#modeBar{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:40; display:none; align-items:center; gap:8px; width:max-content; max-width:94%;
 background:rgba(10,18,40,.95); border:1.5px solid var(--gold); border-radius:999px; padding:6px 8px 6px 14px; box-shadow:0 10px 30px rgba(0,0,0,.65);}
 #modeBar.on{display:flex;}
-/* コスト選択中は、ウィンドウの高さ（縦位置）はそのままに、右端をデッキ／墓地のある右端のラインまで寄せる */
-#modeBar.cost{left:auto; right:11px; transform:translateY(-50%);}
+/* 案内バーの置き場所は、選択するゾーンと、タップしたカードの詳細
+   （自分のカードは相手の盤面上＝上部、相手のカードは自分の盤面上＝下部）の
+   どちらにも重ならない位置にする（syncModeBar が実測値から top を設定し、
+   ここでの top は実測できない場合の目安）。
+   ・召喚する場所：相手フィールドゾーンの中心（.opp-field）
+   ・召喚コスト／自分フィールドのカード選択：相手フィールドゾーンの下端
+     あたり（.opp-field。詳細パネルの下端は fitDetailPanelToField が
+     案内バーの上端より上へ収めるため、「決定」「やめる」が詳細に隠れない）
+   ・マナコスト／手札のカード選択：選択するのが自分のマナゾーン／手札だけ
+     なので、自分フィールドゾーンの中心（.own-field。詳細パネルの下端は
+     自分フィールドゾーンの上端より上へ収まるため重ならない） */
+#modeBar.opp-field{top:30%;}
+#modeBar.own-field{top:62%;}
 #modeBar .mb-txt{font-size:12px; font-weight:700; line-height:1.45;}
 #modeBar .mb-count{flex:none; font-family:"Cinzel",serif; font-weight:900; font-size:17px; letter-spacing:.06em; color:var(--gold2); background:rgba(217,180,91,.16); border:1.5px solid var(--gold); border-radius:999px; padding:2px 11px; line-height:1.35; white-space:nowrap;}
 #modeBar .mb-count.ready{color:#1c1503; background:linear-gradient(180deg,#f2d98c,#c9a544); border-color:#e8cd7d;}
@@ -4424,7 +4452,7 @@ background:linear-gradient(180deg, rgba(8,13,26,.50), rgba(8,13,26,.60));}
 <h3>ターンの流れ</h3>
 <ul>
 <li><b>ドローフェイズ</b>：デッキから1枚ドローします（墓地トップが&#12304;ドロー・プラス&#12305;なら2枚）。</li>
-<li><b>召喚フェイズ</b>：1ターンに1度、手札からモンスターを1体召喚できます。RANKがコストの数で、RANK1以上は自分のフィールドのモンスターかマナカードを合計RANK枚、コストとして消費します（消費したカードは墓地の底へ）。フィールドは3体までですが、満杯でもモンスターをコストに含めれば枠を空けて召喚できます。操作は、手札カードの詳細パネルで「このカードを召喚」を押し、RANK1以上の場合は先にコストとなるカードを選択してから、白く明滅するマスをタップして召喚する場所を選んでください（明滅するのは空きマスと、コストに含めて空けるマスだけです。召喚できるマスが1つだけの場合は、場所選択を挟まずそのまま召喚されます。白く明滅していないところをタップすると、召喚をキャンセルできます。【リザレクション】や効果による召喚でも、コストの選択の後に召喚できるマスが白く明滅して場所を選べます）。起動効果もこのフェイズで使えます。</li>
+<li><b>召喚フェイズ</b>：1ターンに1度、手札からモンスターを1体召喚できます。RANKがコストの数で、RANK1以上は自分のフィールドのモンスターかマナカードを合計RANK枚、コストとして消費します（消費したカードは墓地の底へ）。フィールドは3体までですが、満杯でもモンスターをコストに含めれば枠を空けて召喚できます。操作は、手札カードの詳細パネルで「このカードを召喚」を押し、RANK1以上の場合は先にコストとなるカードを選択してから、白く明滅するマスをタップして召喚する場所を選んでください（明滅するのは空きマスと、コストに含めて空けるマスだけです。召喚できるマスが1つだけの場合は、場所選択を挟まずそのまま召喚されます。召喚を取りやめる場合は、相手フィールドゾーンあたりに表示される「やめる」ボタンを押してください（白く明滅していないところをタップしてもキャンセルされません）。【リザレクション】や効果による召喚でも、コストの選択の後に召喚できるマスが白く明滅して場所を選べます）。起動効果もこのフェイズで使えます。</li>
 <li><b>戦闘フェイズ</b>：モンスター1体につき1回まで攻撃できます。相手の場にモンスターがいれば対象を指定し、いなければPOWER分そのままダイレクトアタックです。相手の場にモンスターがいる間はダイレクトアタックできません。操作は、自分のモンスターをタップ→相手モンスターをタップ。相手の場が空の時は、相手のフィールドゾーンのどこをタップしてもダイレクトアタックになります。</li>
 <li><b>エンドフェイズ</b>：手札が6枚以上なら5枚になるまで捨てます（捨てる順番は自分で選べます）。</li>
 </ul>
@@ -5330,17 +5358,17 @@ return beastSummonSlotForOccupancy(occ);
    コストを払う召喚では先にコストとなるカードを選択した後に、
    召喚する場所を選択する場面を挟む。召喚できるマスは白く明滅し
    （.summon-slot-choice）、そのマスをタップするとそこへ召喚する。
-   「やめる」ボタンが表示される案内バー（#modeBar）はこの場面では出さず、
-   白く明滅しているところ以外をタップするとキャンセルする
-   （取り消し可能な召喚のみ。タップの判定は onTap 直後の
-   キャプチャ段階のクリック監視が担う）。
+   相手フィールドゾーンあたりに「召喚する場所を選んでください」の
+   案内バー（#modeBar）を出し、取り消し可能な召喚ではその中の
+   「やめる」ボタンでだけ取り消せる。白く明滅しているところ以外を
+   タップしてもキャンセルにはならない（誤タップ防止のため）。
    opts.slots = 召喚できるマス（省略時は空きマス）。コストを払う召喚では
    コスト選択の後に呼ぶため、候補は空きマスと、コストに含めて空けるマスだけに
    限られる（コストに含めなかったモンスターのマスは明滅しない）。
    候補が1つだけの場合（フィールド満杯でコストにフィールドのカードを1枚だけ
    含めた場合など、召喚可能な場所が限られている場合）は、場所選択の場面を
    挟まずそのマスへそのまま召喚する。
-   opts.cancellable = 明滅していないところのタップで召喚自体を取り消せるか
+   opts.cancellable = 案内バーの「やめる」ボタンで召喚自体を取り消せるか
    （通常召喚と【リザレクション】は取り消し可。効果の発動が確定した後の
    召喚は、場所だけを選んで必ず召喚する）。opts.defaultSlot = 時間切れ時の
    既定（進化・入れ替えでは前段階のいたマス）。CPUは選択場面を出さず、
@@ -5379,12 +5407,14 @@ return (typeof v==="number" && (slots.indexOf(v)>=0 || v===-1))? v: fallback;
 closeDetailSilent(); /* 場所選択の場面では詳細を閉じ、白く明滅するマスを見せる */
 const gv=$("#graveview"); if(gv) gv.style.display="none"; /* 墓地一覧が開いていたら閉じてマスをタップできるようにする */
 return new Promise(res=>{
-/* hint は付けない：案内バー（「やめる」ボタン付きウィンドウ）を表示しないため。
-   キャンセルは白く明滅しているところ以外へのタップで行う（mode.cancel） */
+/* 案内バー（相手フィールドゾーンあたりに表示。syncModeBar が配置する）に
+   「召喚する場所を選んでください」と、取り消し可能な召喚では「やめる」
+   ボタンを出す。明滅マス以外のタップではキャンセルしない */
 mode={type:"summonSlot", side:0, slots:slots, fallback:fallback, cancellable:!!opts.cancellable, summonUid:(opts.summonUid!=null? opts.summonUid: (inst? inst.uid: null)),
+hint:"召喚する場所を選んでください",
 cancel:opts.cancellable? ()=>{ const d=mode&&mode.done; mode=null; hideNotice(); if(d) d(-1); render(); } : null,
 done:(v)=>{ mode=null; res(v); }};
-showNotice("召喚する場所を選んでください", name+"を召喚するマスをタップしてください（召喚できるマスが白く明滅しています）。"+(opts.note||"")+((opts.cancellable&&!tutor)? "白く明滅しているところ以外をタップするとキャンセルします。": ""));
+showNotice("召喚する場所を選んでください", name+"を召喚するマスをタップしてください（召喚できるマスが白く明滅しています）。"+(opts.note||"")+((opts.cancellable&&!tutor)? "取りやめる場合は「やめる」ボタンを押してください。": ""));
 render();
 });
 }
@@ -6302,8 +6332,15 @@ let seCorePreloadStarted=false;
    対戦で頻繁に鳴る墓地効果・戦闘まわりと、カードIDの語幹では先読みに
    拾えない召喚獣の共通SE（白い発光・出現・大技前動作の暗転・破壊代替・
    召喚石チャージ／回収の光）を含む。paper（ドロー／先行・後行決定で
-   カードをめくる音）も対戦中に鳴るため含める */
-const SE_CORE_NAMES=["select","decide","cancel","deck","paper","summon","fieldsummon","fxflash","mill","attack","slash","redslash","damage","destroy","banner","banner2","battlestart","shield","showdown","showdownemph","powerup","powerdown","managrave","gravedrop","finalsummon","reverse","reverseend","lifegain","resurrect","evolve","demise","setflip","decoy","magiccircle","smoke","stacksummon","beastcostglow","beastsummon","beastburstdim","beastguard","stonecharge","summonstoneglow","boxglow"];
+   カードをめくる音）も対戦中に鳴るため含める。
+   ただし未公開ゲート（UNRELEASED_CARDS_HIDDEN）中は、召喚獣まわりの
+   共通SE 6件（beastcostglow／beastsummon／beastburstdim／beastguard／
+   stonecharge／summonstoneglow）を外す：公開パッケージにその素材が
+   無い状態で、初回操作時（preloadSeBuffers）と対戦開始時
+   （battleSeTiers の第2層）の先読みが404にならないようにするため。
+   ゲートを解除（false）すれば従来通り6件とも含まれる。SEの定義・
+   鳴らすタイミング自体は変えない */
+const SE_CORE_NAMES=["select","decide","cancel","deck","paper","summon","fieldsummon","fxflash","mill","attack","slash","redslash","damage","destroy","banner","banner2","battlestart","shield","showdown","showdownemph","powerup","powerdown","managrave","gravedrop","finalsummon","reverse","reverseend","lifegain","resurrect","evolve","demise","setflip","decoy","magiccircle","smoke","stacksummon"].concat(UNRELEASED_CARDS_HIDDEN? [] : ["beastcostglow","beastsummon","beastburstdim","beastguard","stonecharge","summonstoneglow"], ["boxglow"]);
 const SE_PINNED=new Set(SE_CORE_NAMES);
 /* 同じ音源ファイルの内容が重複しているSEは、バッファを1つ共有する
    （例：bahamutburst3 と bahamutsummon2 は同一の大爆発音で、別々に
@@ -10197,21 +10234,67 @@ let noticeTimer = null;
    使わない */
 let noticeSide = 0;
 function syncNoticeSide(){ const el=$("#notice"); if(el) el.classList.toggle("nt-low", noticeSide===1); }
+/* 案内バーの置き場所。選択するゾーンと、タップしたカードの詳細
+   （自分のカードは相手の盤面上＝上部に出る）のどちらにも重ならない位置に
+   する。syncModeBar の配置と、解説ウィンドウの縮小・寄せ、
+   詳細パネルの高さ制限（fitDetailPanelToField）の全てで使う。
+   ・"oppField"（相手フィールドゾーンの中心）：召喚する場所の選択
+     （詳細は開かず、選択する自分のフィールドゾーンも覆わない）
+   ・"oppFieldBottom"（相手フィールドゾーンの下端あたり）：召喚コストと
+     自分フィールドのカード選択。自分のフィールドゾーン／マナゾーンを
+     選択するため自分側には置けず、中心に置くと上部に出るカード詳細に
+     「決定」「やめる」が隠れてしまうため、下端へ寄せて詳細パネルの
+     下端も案内バーの上端より上へ収める
+   ・"meField"（自分フィールドゾーンの中心）：マナコスト
+     （【リザレクション】／【ライフ・ゲイン】／【ファイナル・サモン】や
+     効果コストのマナ選択）と手札のカード選択。選択するのが自分の
+     マナゾーン／手札だけなので自分フィールドゾーン上に置いても
+     操作の邪魔にならず、上部に出るカード詳細とも重ならない
+   ・null（ステージ中央）：相手のカードを選ぶ効果対象・攻撃対象
+     （対象を覆わないよう従来通り） */
+function modeBarZone(){
+if(!mode) return null;
+if(mode.type==="summonSlot") return "oppField";
+if(mode.type==="cost") return "oppFieldBottom";
+if(mode.type==="manaPay") return "meField";
+if(mode.type==="ownTarget") return mode.zone==="hand"? "meField": "oppFieldBottom";
+return null;
+}
 /* パネルの top に、相手のマナゾーンの中心とフィールドゾーンの中心の中間の
    画面座標を設定し、CSS側の translateY(-50%) でパネルの中心をその座標に
    一致させる。長文でもステージ上端からはみ出さないよう、高さの上限は
    ステージ上端から相手フィールドの下端までの範囲に収める。
+   案内バーが相手フィールドゾーンの中心に出る場面（召喚する場所）では、
+   解説ウィンドウを一回り小さく（.nt-compact）する。案内バーが相手側に
+   出る場面では、パネルの下端が案内バーの上端より上へ収まる分だけ中心を
+   上へ寄せ、両ウィンドウがぶつからないようにする（寄せてもステージ
+   上端からはみ出さない範囲に留める）。案内バーが自分フィールドゾーン上に
+   出る場面ではぶつからないため、通常の大きさ・位置のままにする。
    対戦画面以外（タイトル画面の警告など）では従来通り画面上部に出す。
    配置の切り替えでパネルが滑って見えないよう、切り替え中だけ遷移を止める */
 function positionNoticePanel(){
 const el=$("#notice"); if(!el) return;
 const panel=el.querySelector(".nt-panel"); if(!panel) return;
 const a=fieldAnchorRects();
+const zone=modeBarZone();
+el.classList.toggle("nt-compact", zone==="oppField");
 panel.style.transition="none";
 if(a){
 el.classList.add("nt-anchored");
-panel.style.top=(((a.cpuMana.top+a.cpuMana.height/2)+(a.cpuField.top+a.cpuField.height/2))/2)+"px";
 panel.style.maxHeight=Math.max(120, Math.floor(a.cpuField.bottom-a.game.top))+"px";
+let centerY=((a.cpuMana.top+a.cpuMana.height/2)+(a.cpuField.top+a.cpuField.height/2))/2;
+if(zone==="oppField"||zone==="oppFieldBottom"){
+const bar=$("#modeBar");
+const barH=(bar && bar.classList.contains("on") && bar.offsetHeight)? bar.offsetHeight: 44; /* 案内バー表示前は1行分の高さで見積もる（表示後の syncModeBar が実測で合わせ直す） */
+const barCenterY=zone==="oppField"? (a.cpuField.top+a.cpuField.height/2): (a.meField.top-2-barH/2); /* 下端配置では案内バーの下端が自分フィールドゾーンの上端の2px上に来る（syncModeBar と同じ計算） */
+const barTop=barCenterY-Math.max(44,barH)/2;
+const panelH=panel.offsetHeight||0; /* .nt-compact 適用後の実高さ */
+if(panelH){
+centerY=Math.min(centerY, barTop-6-panelH/2); /* 下端を案内バーの上端の6px上まで */
+centerY=Math.max(centerY, a.game.top+panelH/2+4); /* ステージ上端からはみ出さない */
+}
+}
+panel.style.top=centerY+"px";
 } else {
 el.classList.remove("nt-anchored");
 panel.style.top=""; panel.style.maxHeight="";
@@ -10239,6 +10322,7 @@ window.addEventListener("resize", ()=>{
 const nt=$("#notice"); if(nt && nt.classList.contains("on")) positionNoticePanel();
 const fx=$("#fxNote"); if(fx && fx.classList.contains("on") && !positionFxNote()) clearFxNote();
 if(detailState) fitDetailPanelToField(); /* 画面回転・リサイズの時だけ、凍結中の詳細パネルの高さ上限を盤面に合わせ直す */
+syncModeBar(); /* 案内バーの縦位置も盤面に追従させる（詳細パネルの高さ上限も syncModeBar が合わせ直す） */
 });
 /* 旧setCenter呼び出し互換：メッセージは通知ウィンドウで手前に表示し、スッとフェードアウトさせる */
 function setCenter(msg, sub){ if(msg||sub) showNotice(msg||"", sub||""); }
@@ -10264,12 +10348,12 @@ return false;
 }
 function syncModeBar(){
 const bar=$("#modeBar"); if(!bar) return;
-bar.classList.toggle("burst-bright", !!(beastBurstDim && beastBurstDim.fx==="s2-phoenix" && mode && mode.type==="manaPay")); /* フェニックスの大技の暗転中に【リザレクション】のマナコスト選択へ入った時は、案内バー（「マナコスト：マナカードをタップで選択」）の明度を落とさない */
-/* 解説ウィンドウ（通知）の表示位置は相手のマナゾーンとフィールドゾーンの中間で固定（cost-openクラスは互換のため保持） */
+bar.classList.toggle("burst-bright", !!(beastBurstDim && beastBurstDim.fx==="s2-phoenix" && mode && (mode.type==="manaPay"||mode.type==="summonSlot"))); /* フェニックスの大技の暗転中に【リザレクション】のマナコスト選択・続く召喚するマスの選択へ入った時は、案内バーの明度を落とさない */
+/* 解説ウィンドウ（通知）は原則として相手のマナゾーンとフィールドゾーンの中間に出し、案内バーが相手側に出る場面ではぶつからないよう上へ寄せる（召喚する場所の選択では縮小もする。positionNoticePanel。cost-openクラスは互換のため保持） */
 const ntEl=$("#notice"); if(ntEl) ntEl.classList.toggle("cost-open", !!(mode && (mode.type==="cost"||mode.type==="manaPay")));
 syncNoticeSide();
 const cntEl=$("#modeBarCount"), confEl=$("#modeBarConfirm");
-if(mode && mode.hint && mode.type!=="summonSlot" && !G.over){ /* 召喚する場所の選択中は案内バー（「やめる」ボタン付きウィンドウ）を表示しない */
+if(mode && mode.hint && !(G && G.over)){
 $("#modeBarTxt").textContent=mode.hint;
 $("#modeBarCancel").style.display=(mode.cancel && !tutor)? "":"none"; /* チュートリアル中はキャンセルボタンを出さない */
 $("#modeBarCancel").textContent=mode.cancelLabel||"やめる"; /* 任意効果の対象選択では「破壊しない」等、取りやめの意味が分かる文言にする */
@@ -10285,13 +10369,39 @@ const ready=isCountMode && modeReadyCheck() && !!mode.doCommit;
 confEl.style.display=ready? "":"none";
 if(ready) confEl.textContent=mode.commitLabel||"確定";
 }
-bar.classList.toggle("cost", mode.type==="cost"||mode.type==="manaPay");
-bar.classList.add("on");
+/* 案内バーの置き場所は場面ごとに、選択するゾーンとカード詳細の
+   どちらにも重ならない位置にする（modeBarZone の説明を参照）。
+   相手のカードを選ぶ場面（効果対象・攻撃対象）では対象を覆わないよう
+   ステージ中央のままにする */
+const zone=modeBarZone();
+bar.classList.toggle("opp-field", zone==="oppField"||zone==="oppFieldBottom");
+bar.classList.toggle("own-field", zone==="meField");
+bar.classList.add("on"); /* 実高さを測ってから縦位置を決めるため、先に表示する */
+if(zone){
+const a=fieldAnchorRects();
+if(a){
+const barH=bar.offsetHeight||44;
+const centerY=zone==="meField"? (a.meField.top+a.meField.height/2)
+: zone==="oppFieldBottom"? (a.meField.top-2-barH/2) /* 下端が自分フィールドゾーンの上端の2px上に来る位置（選択する自分のモンスターを覆わない） */
+: (a.cpuField.top+a.cpuField.height/2);
+bar.style.top=((centerY-a.game.top)-1)+"px"; /* #game の枠線1px分を引く */
+} else bar.style.top="";
+} else bar.style.top="";
 } else {
 if(cntEl){ cntEl.textContent=""; cntEl.style.display="none"; }
 if(confEl) confEl.style.display="none";
 bar.classList.remove("on");
+bar.classList.remove("opp-field");
+bar.classList.remove("own-field");
+bar.style.top="";
 }
+/* 案内バーの実高さが決まった時点で、表示中の解説ウィンドウの縮小・寄せを
+   合わせ直す（選択場面へ入った直後の見積もり配置を実測へ置き換え、
+   場面を抜けた後は通常の大きさ・位置へ戻す）。カード詳細を開いている間は、
+   確定ボタンの出現などで案内バーの高さが変わっても詳細パネルの下端が
+   案内バーに重ならないよう、詳細の高さ上限も合わせ直す */
+if(ntEl && ntEl.classList.contains("on")) positionNoticePanel();
+if(detailState) fitDetailPanelToField();
 }
 $("#modeBarCancel").onclick=()=>{ if(tutor) return; /* チュートリアル中は選択のキャンセルを受け付けない */ playSe("decide"); if(mode&&mode.cancel) mode.cancel(); };
 $("#modeBarConfirm").onclick=()=>{ playSe("decide"); if(mode&&mode.doCommit&&modeReadyCheck()) mode.doCommit(); };
@@ -10318,22 +10428,42 @@ fitDetailPanelToField();
    （#meField）の実際の上端位置に合わせて制限する。パネルの下端が自分の
    フィールドゾーンへはみ出さないよう、上端（表示位置は変わらない）から
    #meField の上端の少し上までの高さを上限として inline で設定する。
+   召喚コスト／自分フィールドのカード選択では案内バーが相手フィールド
+   ゾーンの下端あたりに出るため、パネルの下端が案内バーの上端より上へ
+   収まるよう上限をさらに絞り、案内バーの「決定」「やめる」が詳細に
+   隠れて押しにくくならないようにする（マナコスト／手札のカード選択では
+   案内バーが自分フィールドゾーン上に出るため、従来の上限で重ならない）。
    下部に出す詳細（dm-low：相手のカード／墓地一覧）は従来通り自分の盤面上に
-   重ねる表示のため対象外とし、対戦画面以外（デッキ確認・編集など）でも
-   従来のCSS上限のままにする */
+   重ねる表示だが、相手フィールドゾーンの効果対象の選択中だけは、パネルの
+   上端がステージ中央の案内バーの下端より下へ収まるよう高さを制限し、
+   案内バーの取りやめボタンが詳細に隠れないようにする。
+   対戦画面以外（デッキ確認・編集など）では従来のCSS上限のままにする */
 function fitDetailPanelToField(){
 const m=$("#detailModal"), panel=$("#detailPanel");
 if(!m || !panel) return;
 panel.style.maxHeight="";
 if(!detailState || !m.classList.contains("on")) return;
-if(m.classList.contains("dm-low")) return; /* 下部表示は対象外 */
 const g=$("#game");
 if(!g || g.style.display!=="flex") return; /* 対戦画面の時だけ */
+const bar=$("#modeBar");
+const barRect=(bar && bar.classList.contains("on") && bar.offsetHeight)? bar.getBoundingClientRect(): null;
+if(m.classList.contains("dm-low")){
+if(barRect && mode && mode.type==="target" && mode.effectTarget){
+const modalRect=m.getBoundingClientRect();
+const allowedLow=Math.floor((modalRect.bottom-10) - (barRect.bottom+6)); /* パネルの下端（モーダルの下余白10pxの上）から案内バーの下端の6px下まで */
+if(allowedLow>180) panel.style.maxHeight=allowedLow+"px";
+}
+return;
+}
 const mf=$("#meField"); if(!mf) return;
 const fieldTop=mf.getBoundingClientRect().top;
 const panelTop=panel.getBoundingClientRect().top;
 if(!fieldTop || !panelTop) return;
-const allowed=Math.floor(fieldTop - panelTop - 8); /* フィールドゾーンの上端の8px上まで */
+let allowed=Math.floor(fieldTop - panelTop - 8); /* フィールドゾーンの上端の8px上まで */
+if(barRect && modeBarZone()==="oppFieldBottom"){
+const barAllowed=Math.floor(barRect.top - 6 - panelTop); /* 案内バーの上端の6px上まで */
+if(barAllowed>180) allowed=Math.min(allowed, barAllowed);
+}
 if(allowed>120) panel.style.maxHeight=allowed+"px";
 }
 function showDetail(side, inst, onField){
@@ -20379,8 +20509,8 @@ method=(v==="mana")? v: null;
 if(method &&!G.over && fieldList(p).length<3){
 /* コストの選択→召喚するマスの選択：先にマナコストとなるカードを選択し
    （支払いはまだしない）、その後に白く明滅する空きマスから場所を選ぶ。
-   明滅していないところをタップしてキャンセルした場合は、マナを消費せず
-   再召喚自体を取り消す。空きマスが1つだけの場合は場所選択の場面を
+   案内バーの「やめる」ボタンでキャンセルした場合は、マナを消費せず
+   再召喚自体を取り消す（明滅していないところのタップでは取り消さない）。空きマスが1つだけの場合は場所選択の場面を
    挟まず、そのマスへそのまま再召喚する */
 const resManaPicks=await chooseManaCostPicks(p, cost);
 const chosenResSlot=await chooseSummonSlot(p, t, {slots:emptyFieldSlots(p), cancellable:true, manaAfter:manaCount(p)-cost});
@@ -20879,6 +21009,9 @@ sfx("draw"); render();
    支払わず、案内バーの「効果発動」ボタンを押した時に初めて確定する。
    タップしたマナカードの詳細はその場で表示され、詳細を開いたまま別のマナカードを
    タップするとそのカードの詳細へ即時に切り替わる（onTap の manaPay 分岐で処理）。
+   選択するのは自分のマナゾーンだけなので、案内バー（「決定」「効果発動」）は
+   自分フィールドゾーン上に表示し、相手の盤面上に出るカード詳細と重ならない
+   ようにする（modeBarZone／syncModeBar）。
    キャンセルは設けない（発動自体の可否は payMana の呼び出し側が事前に確認済みのため） */
 function chooseManaPayHuman(need, opts){
 opts=opts||{};
@@ -21301,7 +21434,7 @@ const setDownFree = !!opts.setDown && SETDOWN_FREE_FX.indexOf(d.fx)>=0;
    満杯でコストにフィールドのカードを1枚だけ含めた場合など）は、場所
    選択の場面を挟まずそのマスへそのまま召喚する（chooseSummonSlot が
    候補1つで即決する）。コストなしの召喚・効果による追加召喚は空きマス
-   から選ぶ。通常召喚は明滅していないところのタップで取り消せる（コストは
+   から選ぶ。通常召喚は案内バーの「やめる」ボタンで取り消せる（コストは
    まだ支払っていないため、取り消してもコストも召喚権も消費しない）が、
    効果の発動が確定した後の追加召喚は場所だけを選んで必ず召喚する。
    オンライン対戦のゲスト通常召喚は、ブリッジ側でコスト→場所の順に聞いて
@@ -28012,14 +28145,12 @@ if(!isModeTap){ tutorOpenDetailForTap(act, ds); return; }
 }
 if(mode.type==="summonSlot"){
 /* 召喚する場所の選択：白く明滅しているマスをタップすると、そこへ召喚する。
-   明滅していないところのタップはキャンセル（取り消し可能な召喚のみ。
-   盤面外も含めた判定は下のキャプチャ段階のクリック監視が担い、
-   ここは data-act 要素経由で届いた場合の保険） */
+   明滅していないところのタップでは何も起きない（誤タップでキャンセル
+   しないよう、取り消しは相手フィールドゾーンあたりの案内バーの
+   「やめる」ボタンだけ。取り消せない召喚ではボタン自体が出ない） */
 if(act==="field" && +ds.side===mode.side && mode.slots.indexOf(+ds.idx)>=0){
 playSe("select"); /* 選択音：召喚する場所のマスタップ */
 const d=mode.done, idx=+ds.idx; closeDetailSilent(); hideNotice(); if(d) d(idx); render();
-} else if(mode.cancel && !tutor){
-playSe("decide"); mode.cancel();
 }
 return;
 }
@@ -28197,27 +28328,11 @@ if(G.turn===0&&(G.phase==="battle"||G.phase==="summon")){ playSe("decide"); endT
 return;
 }
 }
-/* 召喚する場所の選択中、白く明滅しているところ以外をタップしたらキャンセルする
-   （取り消し可能な召喚のみ。「やめる」ボタンの案内バーは表示しない）。
-   盤面の data-act 要素だけでなく、余白・手札・相手側など画面のどこを
-   タップしてもキャンセルになるよう、document のキャプチャ段階で拾う。
-   キャプチャ段階なのは、場所選択を始めた「召喚する」ボタン等のタップ自体が
-   バブリングで届いて即キャンセルにならないようにするため（そのタップの
-   キャプチャは mode が立つ前に過ぎている）。
-   取り消せない召喚（効果で確定した後の召喚）では、明滅マス以外のタップを
-   無効にして場所選択を続ける。チュートリアル中はキャンセルを受け付けず、
-   カード詳細の閲覧など従来の扱いを保つ。「タイトルに戻る」「ログ」は
-   常時使用可のため対象外とし、ログ表示中のタップでもキャンセルしない */
-document.addEventListener("click", e=>{
-if(!mode||mode.type!=="summonSlot"||tutor) return;
-const t=e.target;
-if(!t||typeof t.closest!=="function") return;
-if(t.closest(".slot.summon-slot-choice")) return; /* 白く明滅しているマス：onTap でそのマスへ召喚する */
-if(t.closest("#btnToTitle,#btnLog,#logwin")) return; /* 常時使用可のボタン／ログ表示中は従来通り */
-if(t.closest("#fxFullText")) return; /* 全文ウィンドウを閉じるタップで場所選択をキャンセルしない */
-e.preventDefault(); e.stopPropagation();
-if(mode.cancel){ playSe("decide"); mode.cancel(); }
-}, true);
+/* 召喚する場所の選択中は、白く明滅しているマス以外のタップでは
+   キャンセルしない（誤タップ防止。取り消しは相手フィールドゾーン
+   あたりの案内バーの「やめる」ボタンだけ）。盤面の data-act 要素への
+   タップは onTap の summonSlot 分岐が無効にし、余白等のタップも
+   何も起こさない。「タイトルに戻る」「ログ」は常時使用可のまま */
 let graveViewList=[]; /* 墓地ビューで表示中のカード（タップで詳細を開くために保持） */
 let graveViewSide=0; /* 墓地ビューで表示中の側 */
 let graveViewSig=""; /* 表示中の一覧の内容署名（墓地の中身が変わった時だけ作り直す） */
