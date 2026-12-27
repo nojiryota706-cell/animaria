@@ -3518,8 +3518,11 @@ animation:deckLossFloat 1.65s ease-out forwards;}
 .no-anim.slot.hit,.no-anim.slot.pop{animation:none;}
 /* ---- 処理通知（解説ウィンドウ：スッとフェードアウトする別ウィンドウ） ----
    対戦中はパネルの中心を、相手のマナゾーン（#cpuSub）とフィールドゾーン
-   （#cpuField）の中間あたりに置く。実際の座標は positionNoticePanel が
-   盤面の実測位置から top へ設定し、translateY(-50%) で中心を合わせる。
+   （#cpuField）の中間あたりに置く。ただし相手フィールドゾーンのカードを
+   選ぶ場面（効果対象・攻撃対象）では、解説ウィンドウを全て相手マナゾーン
+   上に出し、選択する相手モンスターを覆わない。実際の座標は
+   positionNoticePanel が盤面の実測位置から top へ設定し、
+   translateY(-50%) で中心を合わせる。
    レイヤーはカードの移動演出・各種エフェクト（最大76）やターンバナー（78）
    より上、墓地一覧／カード詳細（80）より下の79。ウィンドウ全体（パネル含む）は
    タップを透過し、下のカードを操作できる */
@@ -3531,7 +3534,8 @@ animation:deckLossFloat 1.65s ease-out forwards;}
 #notice.on{opacity:1;}
 #notice .nt-panel{position:absolute; left:50%; top:calc(var(--screen-top-inset) + 12px); width:min(400px,92vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 30px); overflow-y:auto; pointer-events:none; background:rgba(16,27,56,.62); border:1.5px solid var(--gold); border-radius:14px; padding:16px 18px 14px; text-align:center; box-shadow:0 16px 44px rgba(0,0,0,.7); transform:translate(-50%,0) scale(.96); transition:transform .3s ease; backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);}
 #notice.on .nt-panel{transform:translate(-50%,0) scale(1);}
-/* 対戦中（nt-anchored）：top に相手のマナゾーンとフィールドゾーンの中間の
+/* 対戦中（nt-anchored）：top に相手のマナゾーンとフィールドゾーンの中間
+   （相手フィールドゾーンのカードを選ぶ場面では相手マナゾーン上）の
    座標が入り、パネルの中心がその座標に合う */
 #notice.nt-anchored .nt-panel{transform:translate(-50%,-50%) scale(.96);}
 #notice.nt-anchored.on .nt-panel{transform:translate(-50%,-50%) scale(1);}
@@ -3543,19 +3547,24 @@ animation:deckLossFloat 1.65s ease-out forwards;}
    相手フィールドゾーンの中心あたりに出るため、解説ウィンドウとぶつからないよう
    解説ウィンドウ自体を一回り小さくする（.nt-compact は positionNoticePanel
    が付け、パネルの下端が案内バーの上端より上へ収まるよう中心も寄せる）。
+   相手フィールドゾーンのカードを選ぶ場面でも、相手マナゾーンの下端に出る
+   案内バーのすぐ上に積めるよう一回り小さくする。
    案内バーが相手フィールドゾーンの下端や自分フィールドゾーン上に出る場面
    （召喚コスト・自分フィールド／手札のカード選択・マナコスト）では、
    解説ウィンドウは通常の大きさのまま、案内バーにぶつかる場合だけ中心を寄せる */
 #notice.nt-compact .nt-panel{width:min(360px,92vw); padding:10px 14px 9px;}
 #notice.nt-compact .nt-msg{font-size:15px;}
 #notice.nt-compact .nt-sub{font-size:11px; line-height:1.5; margin-top:4px;}
-/* 解説ウィンドウの表示位置は対戦中は常に「相手のマナゾーンとフィールドゾーンの
-   中間」で固定する（操作中のカードの側では切り替えない）。nt-low／detail-open／
+/* 解説ウィンドウの表示位置は対戦中は原則「相手のマナゾーンとフィールドゾーンの
+   中間」で固定し、相手フィールドゾーンのカードを選ぶ場面だけ相手マナゾーン上へ
+   移す（操作中のカードの側では切り替えない）。nt-low／detail-open／
    cost-openクラスは既存コードとの互換のため残すが、位置には影響しない */
 #notice.detail-open,#notice.cost-open,#notice.nt-low{}
 /* ---- CPU効果の解説ウィンドウ ----
    CPU（相手）の固有効果が実際に発動・使用された時にだけ、自分フィールドと
    相手フィールドの間あたり（両フィールドの境界を中心）へ半透明で表示する。
+   相手フィールドゾーンのカードを選ぶ場面では、他の解説ウィンドウと合わせて
+   相手マナゾーンの中心へ移し、選択する相手モンスターを覆わない。
    実際の座標は positionFxNote が盤面の実測位置から left／top／width へ設定する。
    プレイヤー自身の効果では表示しない。レイヤーは解説ウィンドウと同じ79で、
    カードの移動演出・各種エフェクト（最大76）やターンバナー（78）より上、
@@ -3571,7 +3580,8 @@ body:not(.in-battle) #fxNote.on{opacity:0;}
 #fxNote .fxn-panel{pointer-events:none; background:rgba(10,18,42,.78); border:1.5px solid rgba(217,180,91,.85); border-radius:12px; padding:8px 14px; text-align:center; font-size:13.5px; font-weight:800; line-height:1.5; color:#ffe9a8; box-shadow:0 10px 30px rgba(0,0,0,.55); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);}
 /* ---- 盤面タップ操作中だけ出る細い案内バー（別ウィンドウ） ----
    既定はステージ中央。相手フィールドゾーンのカードを選ぶ場面
-   （効果対象・攻撃対象）では、対象を覆わないようこの位置のままにする。
+   （効果対象・攻撃対象）では、解説ウィンドウと合わせて全て相手
+   マナゾーン上に出し、案内バーはその下端に置く（.opp-mana）。
    width:max-content は、left:50% のままだと使える幅が右半分だけになり
    案内文が不必要に折り返してしまうため（上限は max-width:94%） */
 #modeBar{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:40; display:none; align-items:center; gap:8px; width:max-content; max-width:94%;
@@ -3587,8 +3597,12 @@ background:rgba(10,18,40,.95); border:1.5px solid var(--gold); border-radius:999
      案内バーの上端より上へ収めるため、「決定」「やめる」が詳細に隠れない）
    ・マナコスト／手札のカード選択：選択するのが自分のマナゾーン／手札だけ
      なので、自分フィールドゾーンの中心（.own-field。詳細パネルの下端は
-     自分フィールドゾーンの上端より上へ収まるため重ならない） */
+     自分フィールドゾーンの上端より上へ収まるため重ならない）
+   ・相手フィールドゾーンのカード選択：相手マナゾーンの下端（.opp-mana。
+     解説ウィンドウはそのすぐ上に積まれ、カード詳細は自分の盤面上に出るため
+     どちらとも重ならない） */
 #modeBar.opp-field{top:30%;}
+#modeBar.opp-mana{top:16%;}
 #modeBar.own-field{top:62%;}
 #modeBar .mb-txt{font-size:12px; font-weight:700; line-height:1.45;}
 #modeBar .mb-count{flex:none; font-family:"Cinzel",serif; font-weight:900; font-size:17px; letter-spacing:.06em; color:var(--gold2); background:rgba(217,180,91,.16); border:1.5px solid var(--gold); border-radius:999px; padding:2px 11px; line-height:1.35; white-space:nowrap;}
@@ -4395,7 +4409,7 @@ background:linear-gradient(180deg, rgba(8,13,26,.50), rgba(8,13,26,.60));}
 <div class="setup-card">
 <h3>CPUのデッキ</h3>
 <div class="set-row"><span>対戦相手のデッキ</span>
-<select id="cpuDeckSel"><option value="random" selected>ランダム</option><option value="improvised">即席デッキ</option><option value="A">Blazing Beast</option><option value="B">Blizzard Kingdom</option><option value="C">Babylon Arts</option><option value="D">Mystic Grove</option><option value="E">Nocturne Dread</option></select></div>
+<select id="cpuDeckSel"><option value="random" selected>ランダムデッキ</option><option value="improvised">ごちゃまぜデッキ</option><option value="A">Blazing Beast</option><option value="B">Blizzard Kingdom</option><option value="C">Babylon Arts</option><option value="D">Mystic Grove</option><option value="E">Nocturne Dread</option></select></div>
 </div>
 <div class="setup-card">
 <h3>CPUの難易度</h3>
@@ -4487,7 +4501,7 @@ background:linear-gradient(180deg, rgba(8,13,26,.50), rgba(8,13,26,.60));}
 <li>フィールドゾーン上で裏向きのカードは何者でもなくなり、固有効果も働きません。下にカードが重なっているカードが裏向きになった時は、重なっていたカードを一番下から順に全て墓地トップへ送ります（ドライバ等、カードを重ねる効果のカード全て共通）。</li>
 </ul>
 <h3>このゲームについて</h3>
-<p>対戦はCPU戦で、使用デッキはA「Blazing Beast」、B「Blizzard Kingdom」、C「Babylon Arts」、D「Mystic Grove」、E「Nocturne Dread」から選べます。CPUのデッキもタイトル画面で選べます（初期設定はランダムで、あなたのデッキ以外から1つが選ばれます。デッキを指定した場合は同デッキ同士の対戦もできます）。「即席デッキ」を選ぶと、あなたが所有しているカード（Storage 1のカードを含みます）の中からCPUが対戦のたびにその場で30枚のデッキを組んで対戦します。フィールドデザインも、あなたが選択できるものの中からランダムに選ばれます。ただし対戦後の「もう一度対戦」では組み直さず、直前と同じデッキ・同じフィールドデザインで再戦できます（タイトルへ戻って改めて開始すると組み直されます）。全カードの固有効果・墓地効果を実装しています。カードをタップすると詳細が別ウィンドウで開きます。デッキEには専用の仕組みがあります。マナゾーンにセットされたカードを効果でモンスターとして召喚でき、その時に発動する効果を持つカードが多くいます。マナゾーンからの召喚には、召喚したモンスターのRANKの数だけ自分がダメージを受ける後払いのコストが伴うカードもあります。「アポカリプス・オリジン／エヴォルヴ／ディマイズ」はマナカードを消費して次段階へ進化でき（オリジンはマナカード1枚、エヴォルヴはマナカード2枚を消費。いずれも自分のターンの召喚フェイズ開始時。エヴォルヴとディマイズはこの方法でしか召喚できません）、攻撃で相手プレイヤーに与えるダメージは常に0ですが、エヴォルヴは1ターンに2回、ディマイズは3回攻撃でき、ディマイズが相手モンスターを戦闘で破壊した時は相手に2ダメージを与えます（効果ダメージのため【シールド】では防げません）。</p>
+<p>対戦はCPU戦で、使用デッキはA「Blazing Beast」、B「Blizzard Kingdom」、C「Babylon Arts」、D「Mystic Grove」、E「Nocturne Dread」から選べます。CPUのデッキもタイトル画面で選べます（初期設定は「ランダムデッキ」で、ごちゃまぜデッキが25％、5つのストラクチャーデッキが各15％の確率で選ばれます。あなたのデッキと同じストラクチャーデッキが選ばれることもあります）。「ごちゃまぜデッキ」を選ぶと、あなたが所有しているカード（Storage 1のカードを含みます）の中からCPUが対戦のたびにその場で30枚のデッキを組んで対戦します。フィールドデザインも、あなたが選択できるものの中からランダムに選ばれます。ただし対戦後の「もう一度対戦」では組み直さず、直前と同じデッキ・同じフィールドデザインで再戦できます（タイトルへ戻って改めて開始すると組み直されます）。全カードの固有効果・墓地効果を実装しています。カードをタップすると詳細が別ウィンドウで開きます。デッキEには専用の仕組みがあります。マナゾーンにセットされたカードを効果でモンスターとして召喚でき、その時に発動する効果を持つカードが多くいます。マナゾーンからの召喚には、召喚したモンスターのRANKの数だけ自分がダメージを受ける後払いのコストが伴うカードもあります。「アポカリプス・オリジン／エヴォルヴ／ディマイズ」はマナカードを消費して次段階へ進化でき（オリジンはマナカード1枚、エヴォルヴはマナカード2枚を消費。いずれも自分のターンの召喚フェイズ開始時。エヴォルヴとディマイズはこの方法でしか召喚できません）、攻撃で相手プレイヤーに与えるダメージは常に0ですが、エヴォルヴは1ターンに2回、ディマイズは3回攻撃でき、ディマイズが相手モンスターを戦闘で破壊した時は相手に2ダメージを与えます（効果ダメージのため【シールド】では防げません）。</p>
 </div>
 
 <div class="page" id="cardlist">
@@ -4732,7 +4746,7 @@ const COLLECTION_KEY="animaria-collection-v1";
 /* 未公開カードの表示・入手ゲート（2026-12-27、年末の区切りとしてGitHub公開版へ
    現行UIを反映するための措置）。Storage 2（st2-*）とAbsolute Forces（s2-*）は
    カード定義・効果処理・素材を残したまま、所持0枚／投入上限0枚／編集グループ
-   未解放として扱い、画面・パック・CPU即席デッキ・Now Loading・関連フィールド
+   未解放として扱い、画面・パック・CPUごちゃまぜデッキ・Now Loading・関連フィールド
    解放のいずれからも到達できないようにする。正式公開時はこの定数を false に
    戻すことで、従来のテストプレイ用全解放へ戻せる（保存済みデッキ内の枚数自体は
    ここでは消さず、読み込み時に投入上限0で丸めるだけにする） */
@@ -5176,7 +5190,7 @@ if(o.anim==="normal"||o.anim==="fast") SET.anim=o.anim;
 })();
 let lastCpuKey = null; /* 直前の対戦で実際に戦ったCPUデッキ（「もう一度対戦」で同デッキと再戦するために保持） */
 let rematchCpuKey = null; /* 「もう一度対戦」押下時に次回 startGame へ渡すCPUデッキ（1回だけ消費する） */
-let lastImprovised = null; /* 直前の即席デッキの内容 {hidden, field:{bg,img,bgmKey}, cards:[{id,n}]}。「もう一度対戦」では組み直さずこれをそのまま使う（隠しデッキだった場合も同じ隠しデッキのまま）。タイトルから改めて開始した時は組み直して上書きする */
+let lastImprovised = null; /* 直前のごちゃまぜデッキの内容 {hidden, field:{bg,img,bgmKey}, cards:[{id,n}]}。「もう一度対戦」では組み直さずこれをそのまま使う（隠しデッキだった場合も同じ隠しデッキのまま）。タイトルから改めて開始した時は組み直して上書きする */
 let RECORD = {w:0, l:0, d:0};
 let sel = null; // {kind:'hand'|'field', side, idx, uid} selected for detail
 let armedAtk = null; // uid of own monster selected as attacker (battle tap flow)
@@ -6594,19 +6608,25 @@ if(art){ art.classList.remove("ready"); art.removeAttribute("src"); }
    続けて、最初のターンまでに間に合わせる（実測では通常デッキ同士で約60種・
    約2.6MB、全召喚獣入りでも約90種・約5.6MB。基本SEは初回操作時から
    先読み済みのため、開始時点で残るのはその一部）。
-   一方カードイラストは、両デッキ分（＋カード裏面・盤面背景）の取得＋
-   デコードが全て終わるまで待ってから対戦画面へ移る。以前はイラストを
+   一方カードイラストは、自分と相手の両デッキ分（＋カード裏面・盤面背景）の
+   取得＋デコードが全て終わるまで待ってから対戦画面へ移る。戦闘用BGMと
+   デッキが減ってきた時の切り替えBGM（終盤BGM。創造神アニマリア入り
+   デッキでは専用BGMも）も同じく、取得＋デコードまで完全に読み込み
+   終わるまで待つ（bgmKeysで対象曲を受け取る）。以前はイラストを
    先読みキュー（同時2件）へ入れるだけで完了を待たなかったため、SEの
    読み込みと競合して盤面への反映が遅れることがあった。読み込み自体が
-   失敗した画像は1回だけ再試行し、それでも駄目なら表示時の通常読み込みに
-   任せて進む（全体の上限は回線が止まった場合の保険として45秒）。
+   失敗した画像・BGMは再試行し、それでも駄目なら表示・再生時の通常
+   読み込みに任せて進む（全体の上限は回線が止まった場合の保険として90秒）。
    通常の対戦開始では暗転演出（battleStartCue）の時点でNow Loading画面を
    出しており、待ちが目立つ長さになった時だけ、暗転していない経路
    （チュートリアル・再戦）でも暗転してNow Loading画面を出す */
-async function waitBattleAssetsReady(names){
+async function waitBattleAssetsReady(names, bgmKeys){
 let artPromise=null;
 try{ if(typeof loadBattleArt==="function") artPromise=loadBattleArt(); }catch(e){}
 if(!artPromise) artPromise=Promise.resolve({total:0, ready:0});
+let bgmPromise=null;
+try{ if(typeof preloadBattleBgmBuffers==="function") bgmPromise=preloadBattleBgmBuffers(bgmKeys||[]); }catch(e){}
+if(!bgmPromise) bgmPromise=Promise.resolve({total:0, ready:0});
 const list=(names||[]).filter(function(n){ return seFileOf(n); });
 const t0=Date.now();
 let shownMsg=false, ownFade=false;
@@ -6620,17 +6640,19 @@ shownMsg=true;
 }
 }catch(e){}
 }, 400);
-let ready=0, artStats=null;
+let ready=0, artStats=null, bgmStats=null;
 artPromise.then(function(s){ artStats=s; }, function(){ artStats={total:0, ready:0}; });
+bgmPromise.then(function(s){ bgmStats=s; }, function(){ bgmStats={total:0, ready:0}; });
 while(true){
 ready=0; let settled=0;
 for(const name of list){ if(SE_BUFFERS[name]){ ready++; settled++; } else if(seLoadFailed.has(name)) settled++; }
 const seDone=settled>=list.length||Date.now()-t0>=3000;
-if(seDone&&artStats) break;
-if(Date.now()-t0>=45000) break; /* イラスト読み込みの保険上限（loadBattleArt 側にも同じ上限がある） */
+if(seDone&&artStats&&bgmStats) break;
+if(Date.now()-t0>=90000) break; /* イラスト・BGM読み込みの保険上限（loadBattleArt 側にも同じ上限がある） */
 await new Promise(function(r){ setTimeout(r,50); });
 }
 if(!artStats) artStats={total:0, ready:0};
+if(!bgmStats) bgmStats={total:0, ready:0};
 clearTimeout(msgTimer);
 if(shownMsg&&ownFade){
 try{
@@ -6639,8 +6661,8 @@ if(ov){ ov.style.transitionDuration="0.35s"; ov.classList.remove("on"); setTimeo
 }catch(e){}
 }
 const ms=Date.now()-t0;
-try{ window.__sePreloadStats={total:list.length, ready:ready, waitedMs:ms}; window.__artPreloadStats={total:artStats.total, ready:artStats.ready, waitedMs:ms}; }catch(e){}
-try{ if(typeof log==="function"&&typeof G!=="undefined"&&G){ log("SE読み込み：対戦用"+list.length+"種中"+ready+"種を準備（待ち時間"+(ms/1000).toFixed(1)+"秒）。"); log("イラスト読み込み：対戦用"+artStats.total+"種中"+artStats.ready+"種を準備（待ち時間"+(ms/1000).toFixed(1)+"秒）。"); } }catch(e){}
+try{ window.__sePreloadStats={total:list.length, ready:ready, waitedMs:ms}; window.__artPreloadStats={total:artStats.total, ready:artStats.ready, waitedMs:ms}; window.__bgmPreloadStats={total:bgmStats.total, ready:bgmStats.ready, waitedMs:ms}; }catch(e){}
+try{ if(typeof log==="function"&&typeof G!=="undefined"&&G){ log("SE読み込み：対戦用"+list.length+"種中"+ready+"種を準備（待ち時間"+(ms/1000).toFixed(1)+"秒）。"); log("イラスト読み込み：対戦用"+artStats.total+"種中"+artStats.ready+"種を準備（待ち時間"+(ms/1000).toFixed(1)+"秒）。"); log("BGM読み込み：対戦用"+bgmStats.total+"曲中"+bgmStats.ready+"曲を準備（待ち時間"+(ms/1000).toFixed(1)+"秒）。"); } }catch(e){}
 return {total:list.length, ready:ready, waitedMs:ms};
 }
 /* バッファ再生。overlap=falseの音（UI操作SE）は前回の再生を止めて頭出し再スタートし、
@@ -9094,7 +9116,12 @@ pbgmBuffer=null;
    （playDefeatSequence側でfadeOutBattleBgm(演出の長さ)を呼ぶ）。タイトルへ戻る時は
    フェードアウトする（結果表示側のフェードアウトは、停止済みなら何もしない）。
    専用BGMのないCPUデッキとの対戦では鳴らさない（startGame側で開始可否を判定し、
-   beginTurn側でTurn 1表示と同時に開始する）
+   beginTurn側でTurn 1表示と同時に開始する）。
+   テーマ曲と終盤BGM（創造神アニマリア入りデッキでは専用BGMも）は対戦開始前に
+   取得＋デコードまで完全に読み込んで保持し、切り替え時に読み込み待ちで
+   無音・遅延にならないようにする（preloadBattleBgmBuffers／
+   waitBattleAssetsReady）。保持はこの対戦分だけとし、切り替えで不要に
+   なった曲と対戦終了時には解放する
    終盤BGM：どちらかのプレイヤーのデッキが初めて残り7枚以下になったら、
    テーマ曲の選定で決まる通常の戦闘BGMから終盤BGM（assets/bgm-battle-late.mp3、
    約76.82秒）へ差し替える。一度切り替わったら対戦終了までそのままで、
@@ -9120,6 +9147,8 @@ const BBGM_LATE_MUL=1.2; /* 終盤BGMの相対音量：120%。通常の戦闘BGM
 const BBGM_ORIGINAL_MUL=0.7; /* オリジナルデッキのテーマ曲（キー"F"／"H"、assets/bgm-battle-original.mp3）とフィールドデザイン「ANIMARIA」専用BGM（キー"N"、assets/bgm-battle-animaria.mp3）の相対音量：70%。終盤BGMの相対120%と同じ仕組みで、この2曲にだけ適用する。通常の戦闘BGMの基準音量（BBGM_VOL）にこの係数を掛け、その上にBGMボリューム設定の倍率が掛かる。他の戦闘BGM・タイトルBGM・結果画面BGM・終盤BGMの音量は変えない */
 const BBGM_FADE_MS=900; /* 結果表示・タイトルへ戻る時のフェードアウト時間 */
 let bbgmBuffers={}, bbgmLoopRanges={}, bbgmLoading=new Set(), bbgmLoadGen=0, bbgmKey=null, bbgmSrc=null, bbgmGainNode=null, bbgmEl=null, bbgmElKey=null;
+let bbgmPreloadKeys=new Set(); /* この対戦で使うBGM（テーマ曲＋終盤BGM。創造神アニマリア入りデッキでは専用BGMも）。対戦開始前に取得＋デコードまで完全に読み込んで保持し、終盤・専用BGMへの切り替え時に読み込み直しをしない。切り替えで不要になった曲（テーマ曲など）はその時点で解放し、対戦終了・次の対戦開始で全て解放する */
+let bbgmLoadPromises={}; /* キー -> 読み込み中のPromise（対戦開始前の完了待ちと再試行判定に使う） */
 let bbgmWanted=false; /* 専用BGMのある対戦中でBGMを鳴らすべき状態かどうか */
 let bbgmPending=null; /* 対戦BGMの開始保留：専用BGMのある対戦で、先行・後行決定が終わり「Turn 1」バナーが表示されるまで開始を待つ。値は対象デッキのキー（"A"/"B"/"C"/"D"/"E"/"F"/"H"、フィールドデザイン差し替え時はそのデザインの bgmKey＝"A"〜"E"／"N"／"AB"／"AF"／"CT"）、対象外はnull */
 let bbgmStopTimer=null, bbgmElFadeTimer=null;
@@ -9134,9 +9163,11 @@ if(bbgmLate||bbgmGod||!G||G.over) return; /* 創造神アニマリア専用BGM�
 if(!G.players||!G.players[0]||!G.players[1]) return;
 if(G.players[0].deck.length>7 && G.players[1].deck.length>7) return;
 bbgmLate=true;
-if(bbgmPending){ bbgmPending="LATE"; return; } /* Turn 1バナー前の場合は、開始保留の対象を終盤BGMへ差し替える */
-if(bbgmKey&&bbgmKey!=="LATE"){ /* 再生中（または再生待ち）の通常BGMを止めて終盤BGMを頭から鳴らす */
-stopBattleBgmNow();
+if(bbgmPending){ bbgmPending="LATE"; bbgmPreloadKeys=new Set(Array.from(bbgmPreloadKeys).filter(function(k){ return k==="LATE"||k==="GOD"; })); for(const k in bbgmBuffers){ if(!bbgmPreloadKeys.has(k)){ delete bbgmBuffers[k]; delete bbgmLoopRanges[k]; } } return; } /* Turn 1バナー前の場合は、開始保留の対象を終盤BGMへ差し替える（テーマ曲へは戻らないため、そのバッファは解放する） */
+if(bbgmKey&&bbgmKey!=="LATE"){ /* 再生中（または再生待ち）の通常BGMを止めて終盤BGMを頭から鳴らす。終盤BGMは対戦開始前に完全に読み込み済みのため、ここでは読み込みを待たずにそのまま鳴らす */
+stopBattleBgmNow(true); /* 読み込み済みの終盤BGM（とアニマリア専用BGM）のバッファは捨てない */
+bbgmPreloadKeys=new Set(Array.from(bbgmPreloadKeys).filter(function(k){ return k==="LATE"||k==="GOD"; })); /* テーマ曲へは戻らないため、そのバッファは解放する */
+for(const k in bbgmBuffers){ if(!bbgmPreloadKeys.has(k)){ delete bbgmBuffers[k]; delete bbgmLoopRanges[k]; } }
 bbgmKey="LATE";
 startBattleBgm();
 }
@@ -9148,37 +9179,85 @@ startBattleBgm();
 function startAnimariaBgm(){
 bbgmGod=true;
 bbgmPending=null; /* 開始保留が残っていたら取り消す（専用BGMが優先） */
-stopBattleBgmNow(); /* 再生中の対戦BGMを止める（stopBattleBgmNowはbbgmGodを触らない） */
+stopBattleBgmNow(true); /* 再生中の対戦BGMを止める（stopBattleBgmNowはbbgmGodを触らない）。専用BGMはアニマリア入りデッキでは対戦開始前に完全に読み込み済みのため、そのバッファは捨てない */
+bbgmPreloadKeys=new Set(bbgmBuffers["GOD"]? ["GOD"]: []); /* テーマ曲・終盤BGMへは戻らないため、そのバッファは解放する */
+for(const k in bbgmBuffers){ if(k!=="GOD"){ delete bbgmBuffers[k]; delete bbgmLoopRanges[k]; } }
 bbgmKey="GOD";
 startBattleBgm();
 }
-/* 対戦BGMは今から鳴らす1曲だけを読み込む。全13曲（合計約30分）を起動時に
-   一括デコードすると非圧縮PCMだけで600MB超を保持し、ページが落ちる原因になる。
-   保持も最大1曲までとし、曲が切り替わる／対戦が終わる時に捨てる */
+/* 対戦BGMは、その対戦で鳴り得る曲（テーマ曲＋終盤BGM。創造神アニマリアが
+   どちらかのデッキに入っている場合は専用BGMも）だけを対戦開始前に
+   取得＋デコードまで完全に読み込んで保持する。全13曲（合計約30分）を
+   起動時に一括デコードすると非圧縮PCMだけで600MB超を保持し、ページが
+   落ちる原因になるため、保持はこの対戦分（最大3曲）までとし、切り替えで
+   不要になった曲と対戦終了時には解放する。戻り値は読み込み完了で
+   true／失敗でfalseになるPromise（対戦開始前の完了待ちに使う） */
 function loadBattleBgmBuffer(key){
 key=key||bbgmKey||bbgmPending;
-if(!key||!BBGM_FILES[key]||bbgmBuffers[key]||bbgmLoading.has(key)) return;
-if(!ensureAC()) return;
+if(!key||!BBGM_FILES[key]) return Promise.resolve(false);
+if(bbgmBuffers[key]) return Promise.resolve(true);
+if(bbgmLoadPromises[key]) return bbgmLoadPromises[key];
+if(!ensureAC()) return Promise.resolve(false);
 bbgmLoading.add(key);
 const gen=bbgmLoadGen;
-fetch(BBGM_FILES[key]).then(function(r){ if(!r.ok) throw new Error("battle bgm file not ready"); return r.arrayBuffer(); })
+const promise=fetch(BBGM_FILES[key]).then(function(r){ if(!r.ok) throw new Error("battle bgm file not ready"); return r.arrayBuffer(); })
 .then(function(ab){ return AC.decodeAudioData(ab); })
 .then(function(buf){
 bbgmLoading.delete(key);
-if(gen!==bbgmLoadGen) return; /* 読み込み中に曲の切り替え／対戦終了があったら保持しない */
-if(key!==bbgmKey&&key!==bbgmPending) return;
-bbgmBuffers={}; bbgmLoopRanges={}; /* 保持は1曲だけ */
+if(bbgmLoadPromises[key]===promise) delete bbgmLoadPromises[key];
+if(gen!==bbgmLoadGen) return false; /* 読み込み中に次の対戦への切り替え／対戦終了があったら保持しない */
+if(key!==bbgmKey&&key!==bbgmPending&&!bbgmPreloadKeys.has(key)) return false;
+for(const k in bbgmBuffers){ if(k!==key&&!bbgmPreloadKeys.has(k)&&k!==bbgmKey&&k!==bbgmPending){ delete bbgmBuffers[k]; delete bbgmLoopRanges[k]; } } /* この対戦で使わない曲のバッファは保持しない */
 bbgmBuffers[key]=buf; bbgmLoopRanges[key]=buildBattleBgmLoopRange(buf);
 if(bbgmWanted&&bbgmKey===key&&bgmScene==="battle"){
 /* Audio要素の予備再生が既に進んでいる場合は、頭から鳴らし直さずそのまま続ける
    （その場合はバッファを保持せず捨てる）。開始直後なら継ぎ目のない
    バッファ再生へ切り替える */
-if(bbgmEl&&bbgmElKey===key&&!bbgmEl.paused&&bbgmEl.currentTime>=3){ delete bbgmBuffers[key]; delete bbgmLoopRanges[key]; return; }
+if(bbgmEl&&bbgmElKey===key&&!bbgmEl.paused&&bbgmEl.currentTime>=3){ delete bbgmBuffers[key]; delete bbgmLoopRanges[key]; return true; }
 if(bbgmEl){ try{ bbgmEl.pause(); }catch(e){} bbgmEl=null; bbgmElKey=null; }
 startBattleBgm();
 }
+return !!bbgmBuffers[key];
 })
-.catch(function(){ bbgmLoading.delete(key); });
+.catch(function(){ bbgmLoading.delete(key); if(bbgmLoadPromises[key]===promise) delete bbgmLoadPromises[key]; return false; });
+bbgmLoadPromises[key]=promise;
+return promise;
+}
+/* この対戦で完全に読み込むBGMのキー一覧：テーマ曲＋終盤BGM（キー"LATE"）。
+   創造神アニマリアがどちらかのデッキに入っている場合は専用BGM（キー"GOD"）も
+   含め、召喚時の切り替えでも読み込み待ちにならないようにする */
+function battleBgmPreloadKeys(themeKey){
+const keys=[];
+if(themeKey&&BBGM_FILES[themeKey]) keys.push(themeKey);
+keys.push("LATE");
+try{
+const hasGod=!!(typeof G!=="undefined"&&G&&G.players&&G.players.some(function(pl){
+if(!pl) return false;
+if((pl.deck||[]).concat(pl.hand||[]).some(function(c){ return c&&c.def==="s1-god"; })) return true;
+const dk=(typeof DECKS!=="undefined")? DECKS[pl.deckKey]: null;
+return !!(dk&&dk.cards&&dk.cards.some(function(c){ return c.id==="s1-god"; }));
+}));
+if(hasGod) keys.push("GOD");
+}catch(e){}
+return keys;
+}
+/* 指定したBGMを全て取得＋デコードまで完全に読み込み、終わるまで待つ
+   （対戦開始前のNow Loading画面から呼ばれる）。失敗した曲は間隔を空けて
+   最大3回まで再試行し、それでも駄目なら settled として進む
+   （鳴らす時点の通常読み込み／Audio要素の予備再生に任せる） */
+async function preloadBattleBgmBuffers(keys){
+const list=Array.from(new Set((keys||[]).filter(function(k){ return BBGM_FILES[k]; })));
+bbgmPreloadKeys=new Set(list);
+for(const k in bbgmBuffers){ if(!bbgmPreloadKeys.has(k)){ delete bbgmBuffers[k]; delete bbgmLoopRanges[k]; } } /* 前の対戦の曲は保持しない */
+let ready=0;
+await Promise.all(list.map(async function(key){
+for(let attempt=0; attempt<3&&!bbgmBuffers[key]; attempt++){
+if(attempt) await new Promise(function(r){ setTimeout(r, 300*attempt); });
+await loadBattleBgmBuffer(key);
+}
+if(bbgmBuffers[key]) ready++;
+}));
+return {total:list.length, ready:ready};
 }
 /* デコード結果の両端にある無音（エンコーダ遅延・末尾パディング）を取り除いた
    ループ専用バッファを作る。無音の判定は全チャンネルの最大振幅が閾値未満の範囲。
@@ -9217,7 +9296,7 @@ bbgmWanted=true;
 if(bgmMul()<=0) return; /* BGMボリューム0%の時は鳴らさない */
 if(!battleBgmScreenActive()) return;
 ensureAC(); /* タイトルBGM側と同じく、固まったコンテキストの再開を試みる */
-if(bbgmKey&&!bbgmBuffers[bbgmKey]) loadBattleBgmBuffer(bbgmKey); /* 鳴らす曲だけを読み込む（間に合わなければ下のAudio要素で鳴らし始める） */
+if(bbgmKey&&!bbgmBuffers[bbgmKey]) loadBattleBgmBuffer(bbgmKey); /* 通常は対戦開始前に完全に読み込み済み。未準備の場合だけ読み込み、下のAudio要素で鳴らし始める */
 if(bgmSrc||(bgmEl&&!bgmEl.paused)) fadeOutTitleBgm(); /* タイトルBGMが残って鳴っていたら止める（対戦中にタイトルBGMが流れる不具合への保険） */
 if(bbgmStopTimer){ clearTimeout(bbgmStopTimer); bbgmStopTimer=null; }
 if(bbgmSrc){ /* Web Audioで再生中（またはフェードアウト中）なら音量を戻すだけ */
@@ -9247,14 +9326,18 @@ if(!bbgmKey||!BBGM_FILES[bbgmKey]) return;
 if(!bbgmEl||bbgmElKey!==bbgmKey){ if(bbgmEl){ try{ bbgmEl.pause(); }catch(e){} } bbgmEl=new Audio(BBGM_FILES[bbgmKey]); bbgmEl.preload="auto"; bbgmEl.loop=true; bbgmElKey=bbgmKey; }
 bbgmEl.volume=battleBgmTargetVol(); const pr=bbgmEl.play(); if(pr&&pr.catch) pr.catch(()=>{});
 }
-function stopBattleBgmNow(){
+function stopBattleBgmNow(keepPreloaded){ /* keepPreloaded=true（終盤BGM・アニマリア専用BGMへの切り替え時）は、対戦開始前に完全に読み込んだ曲のバッファを捨てない */
 if(bgmScene==="battle") bgmScene="none"; /* BGMシーン：対戦BGMは鳴らさない状態へ（直後にstartBattleBgmが呼ばれる場合はそちらで "battle" に戻る） */
 if(bbgmStopTimer){ clearTimeout(bbgmStopTimer); bbgmStopTimer=null; }
 if(bbgmSrc){ try{ bbgmSrc.stop(); }catch(e){} try{ bbgmSrc.disconnect(); }catch(e){} bbgmSrc=null; }
 if(bbgmGainNode){ try{ bbgmGainNode.disconnect(); }catch(e){} bbgmGainNode=null; }
 if(bbgmElFadeTimer){ clearInterval(bbgmElFadeTimer); bbgmElFadeTimer=null; }
 if(bbgmEl){ try{ bbgmEl.pause(); }catch(e){} }
-bbgmBuffers={}; bbgmLoopRanges={}; bbgmLoadGen++; /* 曲の切り替え／対戦終了でバッファを解放し、読み込み中の古い曲も保持しない */
+if(keepPreloaded){
+for(const k in bbgmBuffers){ if(!bbgmPreloadKeys.has(k)){ delete bbgmBuffers[k]; delete bbgmLoopRanges[k]; } }
+}else{
+bbgmBuffers={}; bbgmLoopRanges={}; bbgmPreloadKeys=new Set(); bbgmLoadGen++; /* 対戦終了・次の対戦開始でバッファを全て解放し、読み込み中の古い曲も保持しない */
+}
 }
 /* 対戦終了（結果表示）・タイトルへ戻る時に呼ぶ：指定時間（省略時は約0.9秒）かけて
    フェードアウトし、終わったら停止する。敗北演出からは演出の長さを渡され、
@@ -9279,6 +9362,7 @@ const v0=bbgmEl.volume;
 bbgmElFadeTimer=setInterval(function(){ i++; bbgmEl.volume=Math.max(0, v0*(1-i/steps));
 if(i>=steps){ clearInterval(bbgmElFadeTimer); bbgmElFadeTimer=null; try{ bbgmEl.pause(); }catch(e){} } }, stepMs);
 }
+if(!bbgmStopTimer) bbgmStopTimer=setTimeout(stopBattleBgmNow, ms+150); /* 再生経路によらず、フェードアウト後にこの対戦分のBGMバッファを解放する（再戦開始時はstartGame側の停止でこのタイマーを消してから読み直す） */
 }
 /* ============ 結果画面BGM：勝利／敗北（添付音源ファイル） ============
    プレイヤーが勝利した時は assets/bgm-victory.mp3（約6.71秒）、
@@ -9427,7 +9511,7 @@ await battleStartCue();
    startGame 側で対戦用SEの読み込みを待つため、対戦画面が表示されるまで暗転を保つ */
 const shown=new Promise(function(r){ battleScreenShownResolve=r; });
 startGame(isTutorial);
-await Promise.race([shown, new Promise(function(r){ setTimeout(r,60000); })]); /* 保険の上限。イラスト読み込み完了まで暗転（Now Loading画面）を保つため、通常の待ちより十分長く取る */
+await Promise.race([shown, new Promise(function(r){ setTimeout(r,120000); })]); /* 保険の上限。イラスト・BGMの完全な読み込み完了まで暗転（Now Loading画面）を保つため、読み込み側の上限（90秒）より十分長く取る */
 const ov=$("#startFade");
 if(ov){
 ov.style.transitionDuration="0.55s";
@@ -9595,12 +9679,16 @@ return {game:gr, cpuMana:sr, cpuField:cr, meField:mr};
    間あたりに置く：相手フィールドの下端と自分フィールドの上端の中点を
    ウィンドウの中心に合わせる（#fxNote は body直下の固定配置のため、画面座標で
    left／top を設定し、幅も対戦ステージ幅の94%・最大430pxに合わせる）。
+   ただし相手フィールドゾーンのカードを選ぶ場面（効果対象・攻撃対象）では、
+   他の解説ウィンドウと合わせて全て相手マナゾーン上に出すため、中心を
+   相手マナゾーンの中心に合わせ、選択する相手モンスターを覆わない。
    対戦画面が表示されていない場合は false を返し、表示しない */
 function positionFxNote(){
 const el=$("#fxNote"); if(!el) return false;
 const a=fieldAnchorRects(); if(!a) return false;
 el.style.left=(a.game.left+a.game.width/2)+"px";
-el.style.top=((a.cpuField.bottom+a.meField.top)/2)+"px";
+const oppFieldPick=(typeof mode!=="undefined" && mode && mode.type==="target" && mode.foeSide===1);
+el.style.top=(oppFieldPick? (a.cpuMana.top+a.cpuMana.height/2): ((a.cpuField.bottom+a.meField.top)/2))+"px";
 el.style.width=Math.min(430,a.game.width*.94)+"px";
 return true;
 }
@@ -10101,7 +10189,7 @@ document.body.classList.toggle("no-anim", SET.anim==="off");
 $("#cpuDeckName").textContent="（"+DECKS[G.players[1].deckKey].name+"）";
 $("#meDeckName").textContent="（"+DECKS[G.players[0].deckKey].name+"）";
 /* 盤面背景：相手の盤面はそのプレイヤーのデッキに対応した背景画像を表示する
-   （即席デッキ＝キー"I"の時は、対戦開始時に抽選されたフィールドデザインの
+   （ごちゃまぜデッキ＝キー"I"の時は、対戦開始時に抽選されたフィールドデザインの
    背景を G.cpuFieldBg から表示する）。
    自分の盤面は、オリジナルデッキ（キー"F"）を使っている時だけ、デッキ編集画面で
    選択したフィールドデザイン（初期設定は「ANIMARIA」）の背景を表示する。
@@ -10230,8 +10318,9 @@ let resultWinner = null; /* 終了時の勝者（結果モーダル表示中） 
 let noticeTimer = null;
 /* 解説ウィンドウの表示位置：対戦中は操作中のカードの側によらず、パネルの
    中心を相手のマナゾーン（#cpuSub）とフィールドゾーン（#cpuField）の中間に
-   置く。noticeSide は既存コードとの互換のため保持するが、位置の決定には
-   使わない */
+   置く。相手フィールドゾーンのカードを選ぶ場面だけは、解説ウィンドウを
+   全て相手マナゾーン上へ移す（modeBarZone の "oppMana"）。
+   noticeSide は既存コードとの互換のため保持するが、位置の決定には使わない */
 let noticeSide = 0;
 function syncNoticeSide(){ const el=$("#notice"); if(el) el.classList.toggle("nt-low", noticeSide===1); }
 /* 案内バーの置き場所。選択するゾーンと、タップしたカードの詳細
@@ -10250,21 +10339,35 @@ function syncNoticeSide(){ const el=$("#notice"); if(el) el.classList.toggle("nt
      効果コストのマナ選択）と手札のカード選択。選択するのが自分の
      マナゾーン／手札だけなので自分フィールドゾーン上に置いても
      操作の邪魔にならず、上部に出るカード詳細とも重ならない
-   ・null（ステージ中央）：相手のカードを選ぶ効果対象・攻撃対象
-     （対象を覆わないよう従来通り） */
+   ・"oppMana"（相手マナゾーンの下端）：相手フィールドゾーンのカードを
+     選ぶ効果対象・攻撃対象。この場面では解説ウィンドウ（#notice）も
+     相手固有効果の解説ウィンドウ（#fxNote）も全て相手マナゾーン上に
+     出し、選択する相手フィールドゾーンのカードをどのウィンドウでも
+     覆わない。案内バーはマナゾーンの下端に置き、解説ウィンドウは
+     そのすぐ上に積む（positionNoticePanel）。カード詳細だけは従来通り
+     自分の盤面上（下部）に出る
+   ・null（ステージ中央）：上記以外の場面（従来通り） */
 function modeBarZone(){
 if(!mode) return null;
 if(mode.type==="summonSlot") return "oppField";
 if(mode.type==="cost") return "oppFieldBottom";
 if(mode.type==="manaPay") return "meField";
 if(mode.type==="ownTarget") return mode.zone==="hand"? "meField": "oppFieldBottom";
+if(mode.type==="target" && mode.foeSide===1) return "oppMana";
 return null;
 }
 /* パネルの top に、相手のマナゾーンの中心とフィールドゾーンの中心の中間の
    画面座標を設定し、CSS側の translateY(-50%) でパネルの中心をその座標に
    一致させる。長文でもステージ上端からはみ出さないよう、高さの上限は
    ステージ上端から相手フィールドの下端までの範囲に収める。
-   案内バーが相手フィールドゾーンの中心に出る場面（召喚する場所）では、
+   相手フィールドゾーンのカードを選ぶ場面（"oppMana"：効果対象・攻撃対象）
+   だけは、解説ウィンドウを全て相手マナゾーン上に出す。案内バーが
+   マナゾーンの下端に出るため、解説ウィンドウは一回り小さく（.nt-compact）
+   したうえで案内バーのすぐ上に積み、下端が案内バーの上端より上へ収まる
+   ようにする。パネルがマナゾーンより高い場合は上側（相手手札・トップバー
+   あたり）へはみ出すが、選択する相手フィールドゾーンのカードは覆わない。
+   高さの上限はステージ上端から案内バーの上端までの範囲に収める。
+   案内バーが相手フィールドゾーンの中心に出る場面（召喚する場所）でも
    解説ウィンドウを一回り小さく（.nt-compact）する。案内バーが相手側に
    出る場面では、パネルの下端が案内バーの上端より上へ収まる分だけ中心を
    上へ寄せ、両ウィンドウがぶつからないようにする（寄せてもステージ
@@ -10277,10 +10380,20 @@ const el=$("#notice"); if(!el) return;
 const panel=el.querySelector(".nt-panel"); if(!panel) return;
 const a=fieldAnchorRects();
 const zone=modeBarZone();
-el.classList.toggle("nt-compact", zone==="oppField");
+el.classList.toggle("nt-compact", zone==="oppField"||zone==="oppMana");
 panel.style.transition="none";
 if(a){
 el.classList.add("nt-anchored");
+if(zone==="oppMana"){
+const bar=$("#modeBar");
+const barH=(bar && bar.classList.contains("on") && bar.offsetHeight)? bar.offsetHeight: 44; /* 案内バー表示前は1行分の高さで見積もる（表示後の syncModeBar が実測で合わせ直す） */
+const stackBottom=a.cpuMana.bottom-barH-6; /* 解説ウィンドウの下端：マナゾーン下端の案内バーの上端から6px上 */
+panel.style.maxHeight=Math.max(90, Math.floor(stackBottom-a.game.top-4))+"px";
+const panelH=panel.offsetHeight||0; /* .nt-compact 適用後の実高さ */
+let centerY=stackBottom-panelH/2;
+centerY=Math.max(centerY, a.game.top+panelH/2+4); /* ステージ上端からはみ出さない */
+panel.style.top=centerY+"px";
+} else {
 panel.style.maxHeight=Math.max(120, Math.floor(a.cpuField.bottom-a.game.top))+"px";
 let centerY=((a.cpuMana.top+a.cpuMana.height/2)+(a.cpuField.top+a.cpuField.height/2))/2;
 if(zone==="oppField"||zone==="oppFieldBottom"){
@@ -10295,6 +10408,7 @@ centerY=Math.max(centerY, a.game.top+panelH/2+4); /* ステージ上端からは
 }
 }
 panel.style.top=centerY+"px";
+}
 } else {
 el.classList.remove("nt-anchored");
 panel.style.top=""; panel.style.maxHeight="";
@@ -10317,7 +10431,8 @@ noticeTimer=setTimeout(()=>{ el.classList.remove("on"); }, dur);
 }
 function hideNotice(){ const el=$("#notice"); if(el) el.classList.remove("on"); clearTimeout(noticeTimer); }
 /* 画面回転・リサイズで盤面の位置が変わったら、表示中の2つの解説ウィンドウも
-   盤面に追従させる（相手マナ／フィールド間と、両フィールド間への配置を保つ） */
+   盤面に追従させる（相手マナ／フィールド間と両フィールド間への配置を保ち、
+   相手フィールドゾーンのカードを選ぶ場面ではどちらも相手マナゾーン上を保つ） */
 window.addEventListener("resize", ()=>{
 const nt=$("#notice"); if(nt && nt.classList.contains("on")) positionNoticePanel();
 const fx=$("#fxNote"); if(fx && fx.classList.contains("on") && !positionFxNote()) clearFxNote();
@@ -10349,7 +10464,7 @@ return false;
 function syncModeBar(){
 const bar=$("#modeBar"); if(!bar) return;
 bar.classList.toggle("burst-bright", !!(beastBurstDim && beastBurstDim.fx==="s2-phoenix" && mode && (mode.type==="manaPay"||mode.type==="summonSlot"))); /* フェニックスの大技の暗転中に【リザレクション】のマナコスト選択・続く召喚するマスの選択へ入った時は、案内バーの明度を落とさない */
-/* 解説ウィンドウ（通知）は原則として相手のマナゾーンとフィールドゾーンの中間に出し、案内バーが相手側に出る場面ではぶつからないよう上へ寄せる（召喚する場所の選択では縮小もする。positionNoticePanel。cost-openクラスは互換のため保持） */
+/* 解説ウィンドウ（通知）は原則として相手のマナゾーンとフィールドゾーンの中間に出し、案内バーが相手側に出る場面ではぶつからないよう上へ寄せる（召喚する場所の選択では縮小もする。相手フィールドゾーンのカードを選ぶ場面では、解説ウィンドウも案内バーも全て相手マナゾーン上に出す。positionNoticePanel。cost-openクラスは互換のため保持） */
 const ntEl=$("#notice"); if(ntEl) ntEl.classList.toggle("cost-open", !!(mode && (mode.type==="cost"||mode.type==="manaPay")));
 syncNoticeSide();
 const cntEl=$("#modeBarCount"), confEl=$("#modeBarConfirm");
@@ -10371,10 +10486,12 @@ if(ready) confEl.textContent=mode.commitLabel||"確定";
 }
 /* 案内バーの置き場所は場面ごとに、選択するゾーンとカード詳細の
    どちらにも重ならない位置にする（modeBarZone の説明を参照）。
-   相手のカードを選ぶ場面（効果対象・攻撃対象）では対象を覆わないよう
-   ステージ中央のままにする */
+   相手フィールドゾーンのカードを選ぶ場面（効果対象・攻撃対象）では、
+   解説ウィンドウと合わせて全て相手マナゾーン上に出し、案内バーは
+   その下端に置く（解説ウィンドウはそのすぐ上に積む） */
 const zone=modeBarZone();
 bar.classList.toggle("opp-field", zone==="oppField"||zone==="oppFieldBottom");
+bar.classList.toggle("opp-mana", zone==="oppMana");
 bar.classList.toggle("own-field", zone==="meField");
 bar.classList.add("on"); /* 実高さを測ってから縦位置を決めるため、先に表示する */
 if(zone){
@@ -10383,6 +10500,7 @@ if(a){
 const barH=bar.offsetHeight||44;
 const centerY=zone==="meField"? (a.meField.top+a.meField.height/2)
 : zone==="oppFieldBottom"? (a.meField.top-2-barH/2) /* 下端が自分フィールドゾーンの上端の2px上に来る位置（選択する自分のモンスターを覆わない） */
+: zone==="oppMana"? (a.cpuMana.bottom-barH/2) /* 下端が相手マナゾーンの下端に来る位置（選択する相手モンスターを覆わない） */
 : (a.cpuField.top+a.cpuField.height/2);
 bar.style.top=((centerY-a.game.top)-1)+"px"; /* #game の枠線1px分を引く */
 } else bar.style.top="";
@@ -10392,6 +10510,7 @@ if(cntEl){ cntEl.textContent=""; cntEl.style.display="none"; }
 if(confEl) confEl.style.display="none";
 bar.classList.remove("on");
 bar.classList.remove("opp-field");
+bar.classList.remove("opp-mana");
 bar.classList.remove("own-field");
 bar.style.top="";
 }
@@ -10401,6 +10520,10 @@ bar.style.top="";
    確定ボタンの出現などで案内バーの高さが変わっても詳細パネルの下端が
    案内バーに重ならないよう、詳細の高さ上限も合わせ直す */
 if(ntEl && ntEl.classList.contains("on")) positionNoticePanel();
+/* 相手固有効果の解説ウィンドウも、相手フィールドゾーンのカードを選ぶ
+   場面へ入った／抜けた時点で配置を合わせ直す（場面中は相手マナゾーン上、
+   それ以外は両フィールド間。positionFxNote） */
+const fxEl=$("#fxNote"); if(fxEl && fxEl.classList.contains("on")) positionFxNote();
 if(detailState) fitDetailPanelToField();
 }
 $("#modeBarCancel").onclick=()=>{ if(tutor) return; /* チュートリアル中は選択のキャンセルを受け付けない */ playSe("decide"); if(mode&&mode.cancel) mode.cancel(); };
@@ -10420,7 +10543,7 @@ m.classList.toggle("grave-detail", isGraveDetail);
    ただし墓地一覧から開いた詳細は、どちらの墓地でも画面の下部に表示する */
 m.classList.toggle("dm-top", !!detailState && !isGraveDetail && detailState.side===0);
 m.classList.toggle("dm-low", !!detailState && (isGraveDetail || detailState.side===1));
-/* 解説ウィンドウの位置は詳細表示中も相手のマナゾーンとフィールドゾーンの中間で固定（detail-openクラスは互換のため保持） */
+/* 解説ウィンドウの位置は詳細表示中も原則相手のマナゾーンとフィールドゾーンの中間で固定し、相手フィールドゾーンのカードを選ぶ場面だけ相手マナゾーン上へ移す（detail-openクラスは互換のため保持） */
 const nt=$("#notice"); if(nt) nt.classList.toggle("detail-open", isBattleDetail);
 fitDetailPanelToField();
 }
@@ -10435,8 +10558,9 @@ fitDetailPanelToField();
    案内バーが自分フィールドゾーン上に出るため、従来の上限で重ならない）。
    下部に出す詳細（dm-low：相手のカード／墓地一覧）は従来通り自分の盤面上に
    重ねる表示だが、相手フィールドゾーンの効果対象の選択中だけは、パネルの
-   上端がステージ中央の案内バーの下端より下へ収まるよう高さを制限し、
-   案内バーの取りやめボタンが詳細に隠れないようにする。
+   上端が相手フィールドゾーンの下端より下へ収まるよう高さを制限し、
+   他の相手モンスターをタップして詳細を切り替えられるようにする
+   （案内バーと解説ウィンドウは相手マナゾーン上にあるため、詳細に隠れない）。
    対戦画面以外（デッキ確認・編集など）では従来のCSS上限のままにする */
 function fitDetailPanelToField(){
 const m=$("#detailModal"), panel=$("#detailPanel");
@@ -10448,9 +10572,11 @@ if(!g || g.style.display!=="flex") return; /* 対戦画面の時だけ */
 const bar=$("#modeBar");
 const barRect=(bar && bar.classList.contains("on") && bar.offsetHeight)? bar.getBoundingClientRect(): null;
 if(m.classList.contains("dm-low")){
-if(barRect && mode && mode.type==="target" && mode.effectTarget){
+if(mode && mode.type==="target" && mode.effectTarget){
 const modalRect=m.getBoundingClientRect();
-const allowedLow=Math.floor((modalRect.bottom-10) - (barRect.bottom+6)); /* パネルの下端（モーダルの下余白10pxの上）から案内バーの下端の6px下まで */
+const a=fieldAnchorRects();
+const topLimit=a? Math.max(a.cpuField.bottom, barRect? barRect.bottom: 0): (barRect? barRect.bottom: 0); /* 相手フィールドゾーンの下端（案内バーはその上のマナゾーン上）より下へ収める */
+const allowedLow=Math.floor((modalRect.bottom-10) - (topLimit+6)); /* パネルの下端（モーダルの下余白10pxの上）から上限の6px下まで */
 if(allowedLow>180) panel.style.maxHeight=allowedLow+"px";
 }
 return;
@@ -10472,7 +10598,7 @@ hideArtZoomNow();
 hideFxFullTextNow();
 if(!$("#detailModal").classList.contains("on")) detailRenderedKey=null; /* 新規に開く時はスクロールを先頭から（開いたまま別カードへ切り替える時は対象キーの違いで先頭へ戻る） */
 detailState={side:side, uid:inst.uid, onField:!!onField, kind:onField? "field": "hand"};
-noticeSide=side; /* 互換のため保持（解説ウィンドウの位置は相手のマナゾーンとフィールドゾーンの中間で固定） */
+noticeSide=side; /* 互換のため保持（解説ウィンドウの位置は原則相手のマナゾーンとフィールドゾーンの中間で固定し、相手フィールドゾーンのカードを選ぶ場面だけ相手マナゾーン上へ移す） */
 $("#detailModal").classList.add("on");
 syncDetailModalClass();
 renderDetail(true); /* 明示的に開いた／切り替えた時だけ描画し、以後は対戦の進行で作り直さない（凍結） */
@@ -10490,7 +10616,7 @@ if(!$("#detailModal").classList.contains("on")) detailRenderedKey=null; /* 新�
    カードイラストの下に「閉じる」ボタンを置き、閉じる操作はそのボタンからのみ行う
    （タップで閉じる共通判定は closeBtn の間だけ無効化する。呼び出し側を参照） */
 detailState={side:side, uid:inst.uid, onField:false, kind:"list", inst:inst, fromMana:!!fromMana, fromGrave:!!fromGrave, closeBtn:!!(opts&&opts.closeBtn)};
-noticeSide=side; /* 互換のため保持（解説ウィンドウの位置は相手のマナゾーンとフィールドゾーンの中間で固定） */
+noticeSide=side; /* 互換のため保持（解説ウィンドウの位置は原則相手のマナゾーンとフィールドゾーンの中間で固定し、相手フィールドゾーンのカードを選ぶ場面だけ相手マナゾーン上へ移す） */
 $("#detailModal").classList.add("on");
 syncDetailModalClass();
 renderDetail(true); /* 明示的に開いた／切り替えた時だけ描画し、以後は対戦の進行で作り直さない（凍結） */
@@ -25187,34 +25313,47 @@ if(kind==="e-warlock"){
 /* 自分の召喚フェイズに1度、デッキからカードを1枚墓地へ送って、相手のフィールドゾーンの
    カード1枚を破壊できる。この効果を使用したターン終了時までこのカードのPOWERを－2する
    （tempAdd の一時効果。tempAdd はターン終了時に両者分まとめて消去されるため、
-   －2は使用したターン限りで、攻撃自体はできる。対象選択をキャンセルした場合や、
-   ミル後に破壊可能な相手がいなくなった場合でも、コストを払って効果を使用した時点で－2は付く）。
+   －2は使用したターン限りで、攻撃自体はできる。－2が付くのは、1ダメージと
+   相手カードの破壊を含む発動した効果の処理が全て終わってから。対象選択を
+   キャンセルした場合や、ミル後に破壊可能な相手がいなくなった場合でも、
+   コストを払って効果を使用した以上、その処理の終了後に－2は付く）。
    ミルでデッキが0枚になると敗北するため、デッキが2枚以上ある時だけ発動できる */
 if(pl.warlockUsed||G.phase!=="summon"||!destroyableFoes(p).length||pl.deck.length<2) return false;
-if((p===0||isRemoteSeat(p)) && !await askEffectConfirm(p,"ウォーロック・ドミナスの効果を発動して自分は1ダメージを受け、このカードのPOWERをターン終了時まで－2して相手のカードを破壊しますか？")) return false;
+if((p===0||isRemoteSeat(p)) && !await askEffectConfirm(p,"ウォーロック・ドミナスの効果を発動して自分は1ダメージを受け、相手のカードを破壊しますか？（効果処理の終了後、このカードのPOWERをターン終了時まで－2します）")) return false;
 pl.warlockUsed=true;
 fxNote(p,"warlock");
+/* POWER－2は発動した効果の処理（1ダメージ・対象選択・破壊とその墓地効果）が
+   全て終わってから付ける。途中で終わる場合（対象なし・「やめる」等）も
+   処理の終了として同じく付け、二重には付けない */
+let warlockMinusApplied=false;
+const applyWarlockMinus=()=>{
+if(warlockMinusApplied) return; warlockMinusApplied=true;
 pl.tempAdd[inst.uid]=(pl.tempAdd[inst.uid]||0)-2;
-log("ウォーロック・ドミナスの効果：1ダメージを受ける。");
 log("ウォーロック・ドミナスの効果：この効果を使用したターン終了時まで、このカードのPOWERを－2する。");
-render(); addPowerFloat(inst.uid,-2); playDebuffShake(inst.uid);
+render();
+if(!G.over&&findOnField(p,inst.uid)&&!inst.setDown){ addPowerFloat(inst.uid,-2); playDebuffShake(inst.uid); }
+};
+log("ウォーロック・ドミナスの効果：1ダメージを受ける。");
+render();
 await millToGrave(p, 1);
-if(G.over) return true;
+if(G.over){ applyWarlockMinus(); return true; }
 const foesW=destroyableFoes(p);
-if(!foesW.length) return true;
+if(!foesW.length){ applyWarlockMinus(); return true; }
 let targetWl=foesW[0];
 if((p===0||isRemoteSeat(p))&&foesW.length>1){
 /* 相手の盤面をタップ→詳細→「決定」で対象を確定する。「やめる」では破壊せずに
    終える（従来の盤面タップ選択のキャンセルと同じで、受けたダメージと
    POWER－2は戻らない） */
 const v=await pickOpponentFieldTarget(p,"ウォーロック・ドミナスの効果：破壊するモンスター","破壊する相手モンスター1体を選んでください。", foesW, {cancelLabel:"やめる", hint:"ウォーロック・ドミナス：相手モンスターをタップ→「決定」"});
-if(v<0) return true;
+if(v<0){ applyWarlockMinus(); return true; }
 targetWl=foesW.find(m=>m.uid===v)||targetWl;
 } else if(p===1&&!isRemoteSeat(p)){
 targetWl=(aiTargetUid? foesW.find(m=>m.uid===aiTargetUid): null)||cpuChooseDestroyTarget(p,foesW);
 }
 log("ウォーロック・ドミナスの効果で"+DEF[targetWl.def].name+"を破壊。");
-await destroyMonster(1-p, targetWl, {sourceUid: inst.uid}); return true;
+await destroyMonster(1-p, targetWl, {sourceUid: inst.uid});
+applyWarlockMinus(); /* 破壊とその墓地効果の処理が終わってからPOWER－2 */
+return true;
 }
 if(kind==="s1-ogrio"){
 /* 特攻のオグリオ：自分の召喚フェイズ毎に1度だけ発動できる。このカードのPOWERを＋1する。
@@ -25245,23 +25384,33 @@ if(kind==="s1-orca"){
    処理する。破壊対象はコスト支払いの後に選び直す（コストで置かれたカードの
    墓地効果処理で盤面が変わる可能性があるため）。1度だけの制約はカード個体ごとに
    summonFxUsed[uid] で管理し、ターン開始時とターン終了時にリセットされる。
-   この効果を使用したターン終了時までこのカードのPOWERを－2する */
+   この効果を使用したターン終了時までこのカードのPOWERを－2するが、
+   －2が付くのはコスト支払い・対象選択・破壊を含む発動した効果の処理が
+   全て終わってから */
 if(G.turn!==p||G.phase!=="summon"||pl.summonFxUsed[inst.uid]||abHandCount(p)<2||!destroyableFoes(p).length||!findOnField(p, inst.uid)) return false;
-if((p===0||isRemoteSeat(p)) && !await askEffectConfirm(p,DEF[inst.def].name+"の効果を発動して手札の『Ａ・Ｂ』カード2枚を墓地へ送り、このカードのPOWERをターン終了時まで－2して相手のカードを破壊しますか？")) return false;
+if((p===0||isRemoteSeat(p)) && !await askEffectConfirm(p,DEF[inst.def].name+"の効果を発動して手札の『Ａ・Ｂ』カード2枚を墓地へ送り、相手のカードを破壊しますか？（効果処理の終了後、このカードのPOWERをターン終了時まで－2します）")) return false;
 pl.summonFxUsed[inst.uid]=true;
 fxNote(p,"s1-orca");
 /* この効果を使用したターン終了時までこのカードのPOWERを－2する
    （ウォーロック・ドミナス／ディアボロスと同じ tempAdd の一時効果。
    tempAdd はターン終了時に両者分まとめて消去されるため、－2は
-   使用したターン限りで、攻撃自体はできる） */
+   使用したターン限りで、攻撃自体はできる）。－2が付くのは発動した
+   効果の処理（コスト支払いとその墓地効果・対象選択・破壊とその
+   墓地効果）が全て終わってからで、途中で終わる場合も処理の終了として
+   同じく付け、二重には付けない */
+let orcaMinusApplied=false;
+const applyOrcaMinus=()=>{
+if(orcaMinusApplied) return; orcaMinusApplied=true;
 pl.tempAdd[inst.uid]=(pl.tempAdd[inst.uid]||0)-2;
 log("機巧のオルカの効果：この効果を使用したターン終了時まで、このカードのPOWERを－2する。");
-render(); addPowerFloat(inst.uid,-2); playDebuffShake(inst.uid);
+render();
+if(!G.over&&findOnField(p,inst.uid)&&!inst.setDown){ addPowerFloat(inst.uid,-2); playDebuffShake(inst.uid); }
+};
 let paidOrc=0;
 while(paidOrc<2 && abHandCount(p)>0 && !G.over){ const okOrc=await payABHandToGrave(p,"機巧のオルカ：墓地へ送る手札"); if(!okOrc) break; paidOrc++; }
-if(G.over||paidOrc<2||!findOnField(p, inst.uid)) return true;
+if(G.over||paidOrc<2||!findOnField(p, inst.uid)){ applyOrcaMinus(); return true; }
 const foesO=destroyableFoes(p);
-if(!foesO.length) return true;
+if(!foesO.length){ applyOrcaMinus(); return true; }
 let targetO=(aiTargetUid? foesO.find(m=>m.uid===aiTargetUid): null)||cpuChooseDestroyTarget(p,foesO);
 if((p===0||isRemoteSeat(p))&&foesO.length>1){
 const v=await pickOpponentFieldTarget(p,"機巧のオルカ：破壊するモンスター","破壊する相手モンスター1体を選んでください。", foesO);
@@ -25276,6 +25425,7 @@ const locOrcTgt=findOnField(1-p, targetO.uid);
 if(locOrcSrc && locOrcTgt) await playOrcaLaserFx(p, locOrcSrc.idx, 1-p, locOrcTgt.idx);
 await destroyMonster(1-p, targetO, {sourceUid: inst.uid, preFlashed:true});
 }
+applyOrcaMinus(); /* 破壊とその墓地効果の処理が終わってからPOWER－2（対象が処理できなかった場合も効果処理の終了として付ける） */
 return true;
 }
 if(kind==="st2-leviathan"){
@@ -28130,7 +28280,7 @@ if(detailState){ closeDetail(); return true; } /* カードでない場所：開
 return false;
 }
 function onTap(act, ds){
-/* noticeSide の更新（互換のため保持。解説ウィンドウの位置は相手のマナゾーンとフィールドゾーンの中間で固定） */
+/* noticeSide の更新（互換のため保持。解説ウィンドウの位置は原則相手のマナゾーンとフィールドゾーンの中間で固定し、相手フィールドゾーンのカードを選ぶ場面だけ相手マナゾーン上へ移す） */
 if(act==="hand") noticeSide=0;
 else if(ds && ds.side!=null && ds.side!=="") noticeSide=+ds.side;
 if(narrQueue) return; /* チュートリアルのナレーション表示中は、ウィンドウ外のタップを全て無効化する */
@@ -28536,17 +28686,19 @@ return verdict;
 /* ============ GAME START ============ */
 async function startGame(isTutorial){
 uidSeq=1;
-/* CPUデッキ：タイトル画面で指定されていればそのデッキ（同デッキ対戦も可）。「ランダム」（初期設定）の場合は自分のデッキ以外から1つ。
-   「即席デッキ」（SET.cpuDeck==="improvised"）の場合はタイトルから開始するたびに所持カードから組み直し、キー"I"として扱う
+/* CPUデッキ：タイトル画面で指定されていればそのデッキ（同デッキ対戦も可）。「ランダムデッキ」（初期設定）の場合は、
+   ごちゃまぜデッキが25％、5つのストラクチャーデッキ（A〜E）が各15％の確率で選ばれる
+   （自分のデッキと同じストラクチャーデッキが選ばれることもある）。
+   「ごちゃまぜデッキ」（SET.cpuDeck==="improvised"）の場合はタイトルから開始するたびに所持カードから組み直し、キー"I"として扱う
    （フィールドデザインもその都度抽選する）。ただし対戦後の「もう一度対戦」（rematchCpuKey==="I"）では
-   組み直さず、直前の即席デッキの内容とフィールドデザインをそのまま引き継ぐ（隠しデッキだった場合も
+   組み直さず、直前のごちゃまぜデッキの内容とフィールドデザインをそのまま引き継ぐ（隠しデッキだった場合も
    同じ隠しデッキのまま。再戦を繰り返しても同じデッキで、タイトルへ戻って改めて開始した時に組み直す） */
 let cpuKey=SET.cpuDeck;
 let improvised=null;
 if(!isTutorial&&rematchCpuKey==="I"&&lastImprovised){
-/* 再戦：直前の即席デッキをそのまま復元する（構築・抽選は行わない） */
+/* 再戦：直前のごちゃまぜデッキをそのまま復元する（構築・抽選は行わない） */
 const impCards=lastImprovised.cards.filter(c=>DEF[c.id]).map(c=>{ const cp={}; for(const p in DEF[c.id]) cp[p]=DEF[c.id][p]; cp.n=c.n; return cp; });
-DECKS.I={name:"即席デッキ", cards:impCards};
+DECKS.I={name:"ごちゃまぜデッキ", cards:impCards};
 improvised={hidden:lastImprovised.hidden, field:lastImprovised.field};
 cpuKey="I"; rematchCpuKey=null;
 }
@@ -28556,11 +28708,21 @@ improvised=prepareImprovisedCpuDeck(); cpuKey="I"; rematchCpuKey=null;
 lastImprovised={hidden:improvised.hidden, field:{bg:improvised.field.bg, img:improvised.field.img, bgmKey:improvised.field.bgmKey}, cards:DECKS.I.cards.map(c=>({id:c.id, n:c.n}))};
 }
 else if(rematchCpuKey&&DECKS[rematchCpuKey]){ cpuKey=rematchCpuKey; rematchCpuKey=null; } /* 「もう一度対戦」：直前の対戦で実際に戦ったCPUデッキ（ランダムの抽選結果を含む）と再戦する */
-else if(!cpuKey||cpuKey==="random"||!DECKS[cpuKey]){ const cpuDeckOptions=["A","B","C","D","E"].filter(k=>k!==SET.deck); cpuKey=cpuDeckOptions[Math.floor(Math.random()*cpuDeckOptions.length)]; }
+else if(!cpuKey||cpuKey==="random"||!DECKS[cpuKey]){
+/* ランダムデッキ：ごちゃまぜデッキ25％／ストラクチャーデッキA〜E各15％（合計100％） */
+const cpuDeckRoll=Math.random();
+if(cpuDeckRoll<0.25){
+improvised=prepareImprovisedCpuDeck(); cpuKey="I";
+/* 次の「もう一度対戦」で同じデッキと戦えるよう、内容を控えておく（ごちゃまぜデッキ指定時と同じ） */
+lastImprovised={hidden:improvised.hidden, field:{bg:improvised.field.bg, img:improvised.field.img, bgmKey:improvised.field.bgmKey}, cards:DECKS.I.cards.map(c=>({id:c.id, n:c.n}))};
+}else{
+cpuKey=["A","B","C","D","E"][Math.min(4, Math.floor((cpuDeckRoll-0.25)/0.15))];
+}
+}
 G={ players:[newPlayer(SET.deck), newPlayer(cpuKey)],
 turn:0, phase:"setup", round:1, turnsTaken:0, over:false, winner:null, log:[], nullGrave:false,
 firstTurnSkip:true, diff:SET.diff, statusMsg:"", statusSub:"", tutor:!!isTutorial};
-if(improvised){ G.cpuFieldBg=improvised.field.bg; G.cpuFieldImg=improvised.field.img; G.cpuBgmKey=improvised.field.bgmKey||improvised.field.bg; G.cpuHiddenDeck=improvised.hidden; } /* 即席デッキのフィールドデザイン（盤面背景・テーマ曲の判定用）と隠しデッキかどうか */
+if(improvised){ G.cpuFieldBg=improvised.field.bg; G.cpuFieldImg=improvised.field.img; G.cpuBgmKey=improvised.field.bgmKey||improvised.field.bg; G.cpuHiddenDeck=improvised.hidden; } /* ごちゃまぜデッキのフィールドデザイン（盤面背景・テーマ曲の判定用）と隠しデッキかどうか */
 armedAtk=null; sel=null; detailState=null; hideResult(); hideNotice(); clearFxNote(); clearDefeatFx(); lifeFlashSide=null; finalFlashSide=null; shieldFlashSide=null; godBlockFlashSide=null; godMillGuardSide=-1; shieldFlashToken++; godBlockFlashToken++; finalFlashToken++; for(const fk in flashFx) clearTimeout(flashFx[fk].timer); flashFx={}; document.querySelectorAll(".final-burst-layer").forEach(e=>e.remove()); document.querySelectorAll(".spider-thread-layer,.spider-web-layer,.godtree-root-layer,.godtree-roots-layer,.night-chain-layer,.night-chain-wrap-layer,.puni-jelly-layer,.rabbit-hammer-layer,.shark-splash-layer").forEach(e=>e.remove()); manaFlash=null; manaGraveFlash=null; doomedGlow={}; puniGuardGlow={}; statueGuardGlow={}; faceDownUids.clear(); diamondT0={}; diamondShown={}; ramuhCurrentShown={}; resurrectGlow=null; alvinSword=null; reverseSeOn=false; prevNullGrave=false; graveCoverFx=null; millGlowUids={}; numanushiVibeUid=null; godtreeMatState=null; animariaBgOn=false; stopAnimariaMillLoopSe(); stopNumanushiSe(); stopBeastBurstDimSe(); stopTitanBurstSe(); stopLeviathanBurstSe(); clearOdinBurstHold(); document.querySelectorAll(".odin-cross-layer,.odin-slash-layer,.bahamut-laser-layer").forEach(e=>e.remove()); stopBeastSummonFx(); clearStackPile(); document.querySelectorAll(".numanushi-smoke-layer,.beast-smoke-layer").forEach(e=>e.remove()); clearBattlePwOverride(); document.querySelectorAll(".animaria-wave-layer").forEach(e=>e.remove()); document.querySelectorAll(".direct-hit-fx").forEach(e=>e.remove()); document.querySelectorAll(".gandum-ball-fly").forEach(e=>e.remove()); document.querySelectorAll(".board.direct-hit").forEach(e=>e.classList.remove("direct-hit")); document.querySelectorAll("#game.screen-shake,#game.titan-quake,#game.leviathan-rumble,#game.bahamut-rumble").forEach(e=>e.classList.remove("screen-shake","titan-quake","leviathan-rumble","bahamut-rumble","hard","fast")); document.querySelectorAll(".leo-absorb-layer,.leo-absorb-orb,.leo-absorb-glow,.s2-charge-fly").forEach(e=>e.remove()); kongAloneState={0:false,1:false}; siegAuraState={0:{sg:false,sl:false},1:{sg:false,sl:false}}; document.querySelectorAll(".kong-wave-layer,.ark-bolt-layer,.ramuh-crackle-layer,.ramuh-strike-layer,.titan-quake-layer,.leviathan-wave-layer,.siren-heaven-layer,.demise-flame-layer,.demise-wave-layer,.orca-laser-layer,.orca-laser-glow,.gorzark-laser-layer,.gorzark-laser-glow,.risen-wave-layer,.risen-wave-glow,.risen-wave-simple").forEach(e=>e.remove());
 const dm=$("#detailModal"); if(dm) dm.classList.remove("on");
 hideArtZoomNow();
@@ -28568,29 +28730,35 @@ hidePromptModal();
 tutor = isTutorial? {stage:"intro", adv:false}: null;
 if(isTutorial) rigTutorialDecks();
 lastCpuKey=G.players[1].deckKey; /* この対戦で実際に戦うCPUデッキを記録（結果画面の「もう一度対戦」用） */
-const battleSeNames=preloadBattleSeBuffers(); /* 両デッキで鳴り得るSE全て（基本SE・カード固有SE・召喚獣の大技SE）を先読みする */
-await waitBattleAssetsReady(battleSeNames); /* 両デッキのイラスト（取得＋デコード）全てとSE（上限3秒）の読み込み完了を待ってから対戦画面へ移る */
-$("#setup").style.display="none"; $("#howto").style.display="none"; $("#cardlist").style.display="none"; $("#graveview").style.display="none";
-$("#game").style.display="flex"; window.scrollTo(0,0);
-if(battleScreenShownResolve){ const r=battleScreenShownResolve; battleScreenShownResolve=null; r(); } /* 暗転を解いてよい合図（beginBattleWithCue側） */
-log("対戦開始：あなた＝"+DECKS[SET.deck].name+"／CPU＝"+DECKS[G.players[1].deckKey].name);
 /* 対戦BGM：テーマ曲の選定（設定ページ）で決まるデッキ（A＝Blazing Beast、B＝Blizzard Kingdom、C＝Babylon Arts、D＝Mystic Grove、E＝Nocturne Dread、F＝オリジナルデッキ専用曲）
    のBGMを頭からループ再生する。初期設定は「相手のデッキ準拠」＝CPUデッキのBGM。
    ただし開始はここでは行わない。開始地点は「Turn 1」バナーの表示と同時であり、
    先行・後行決定シーンでは鳴らさないため、ここでは開始保留（bbgmPendingに対象デッキの
    キーを入れる）だけを立て、実際の開始は最初のbeginTurnでバナー表示と同時に行う。
-   再戦時は前の対戦のBGMを止めた上で、改めてデッキを見て判定し直す */
+   再戦時は前の対戦のBGMを止めた上で、改めてデッキを見て判定し直す。
+   テーマ曲と終盤BGM（デッキ残り7枚以下で切り替わる曲。創造神アニマリアが
+   どちらかのデッキに入っている場合は専用BGMも）は、対戦開始前に取得＋
+   デコードまで完全に読み込んで保持し、切り替え時に読み込み待ちで
+   無音・遅延にならないようにする（waitBattleAssetsReadyで完了を待つ） */
 stopBattleBgmNow(); bbgmWanted=false; bbgmKey=null; bbgmLate=false; bbgmGod=false; /* 終盤BGMの切り替え状態とアニマリア専用BGMの固定も新しい対戦ではリセットする */
 /* テーマ曲の選定（設定ページ）：相手のデッキ準拠（初期値）／自分のデッキ準拠／特定デッキの指定 */
 const themeKeyRaw = SET.theme==="me"? G.players[0].deckKey : (SET.theme&&DECKS[SET.theme])? SET.theme : G.players[1].deckKey;
 let themeKey = resolveBattleBgmKey(themeKeyRaw); /* オリジナルデッキ（キー"F"）には専用のテーマ曲があるため基本的にはそのままキーとして使うが、選択中のフィールドデザインにフィールドBGMがあればその曲（各ストラクチャーデッキのフィールドは対応デッキのキー"A"〜"E"、「ANIMARIA」は"N"等）へ差し替える（resolveBattleBgmKey） */
-if(themeKey==="I"&&G.cpuBgmKey) themeKey=G.cpuBgmKey; /* 即席デッキでテーマ曲が相手のデッキ準拠の時は、抽選されたフィールドデザインの曲を流す（隠しデッキは「Agent Bonclars」の曲） */
+if(themeKey==="I"&&G.cpuBgmKey) themeKey=G.cpuBgmKey; /* ごちゃまぜデッキでテーマ曲が相手のデッキ準拠の時は、抽選されたフィールドデザインの曲を流す（隠しデッキは「Agent Bonclars」の曲） */
 bbgmPending = BBGM_FILES[themeKey] ? themeKey : null;
-if(bbgmPending) loadBattleBgmBuffer(bbgmPending); /* 先行・後行決定の間に、その対戦で鳴らす1曲だけを読み込んでおく */
+const battleSeNames=preloadBattleSeBuffers(); /* 両デッキで鳴り得るSE全て（基本SE・カード固有SE・召喚獣の大技SE）を先読みする */
+await waitBattleAssetsReady(battleSeNames, battleBgmPreloadKeys(themeKey)); /* 両デッキのイラスト（取得＋デコード）全て、戦闘BGMと終盤BGM（＋必要ならアニマリア専用BGM）の完全な読み込み、SE（上限3秒）の読み込み完了を待ってから対戦画面へ移る */
+$("#setup").style.display="none"; $("#howto").style.display="none"; $("#cardlist").style.display="none"; $("#graveview").style.display="none";
+$("#game").style.display="flex"; window.scrollTo(0,0);
+if(battleScreenShownResolve){ const r=battleScreenShownResolve; battleScreenShownResolve=null; r(); } /* 暗転を解いてよい合図（beginBattleWithCue側） */
+log("対戦開始：あなた＝"+DECKS[SET.deck].name+"／CPU＝"+DECKS[G.players[1].deckKey].name);
+/* 対戦BGMのテーマ判定・開始保留・完全な読み込みは、対戦画面へ移る前の
+   waitBattleAssetsReady までに済ませてある（上の lastCpuKey 直後）。
+   実際の開始は最初のbeginTurnで「Turn 1」バナー表示と同時に行う */
 /* initial hands */
 for(const s of [0,1]) for(let i=0;i<4;i++) G.players[s].hand.push(G.players[s].deck.shift());
 /* 盤面背景（両プレイヤーのデッキ分）を先読みし、初回表示でちらつかせない */
-for(const s of [0,1]){ const bgImg=new Image(); bgImg.src=(s===1&&G.cpuFieldImg)? G.cpuFieldImg : (G.players[s].deckKey==="F"||G.players[s].deckKey==="H")? "assets/board-original.jpg": "assets/board-"+G.players[s].deckKey.toLowerCase()+".jpg"; } /* オリジナルデッキは専用の盤面背景、即席デッキは抽選されたフィールドデザインの背景を使う */
+for(const s of [0,1]){ const bgImg=new Image(); bgImg.src=(s===1&&G.cpuFieldImg)? G.cpuFieldImg : (G.players[s].deckKey==="F"||G.players[s].deckKey==="H")? "assets/board-original.jpg": "assets/board-"+G.players[s].deckKey.toLowerCase()+".jpg"; } /* オリジナルデッキは専用の盤面背景、ごちゃまぜデッキは抽選されたフィールドデザインの背景を使う */
 render();
 if(isTutorial) document.body.classList.add("tut-on"); /* チュートリアル中は body.tut-on でログを前面に出す。「タイトルに戻る」「ログ」は通常対戦と同じ場所のまま使う（ドックへは移さない） */
 /* first/second determination — showdown演出 */
@@ -29146,7 +29314,7 @@ artPreload(srcs, true);
 /* その対戦で盤面に現れ得るイラスト一式（両デッキの全カード＋カード裏面＋
    両盤面の背景。創造神アニマリアが入っている場合は専用盤面背景も）。
    実物インスタンス（デッキ／手札／墓地／フィールド／マナ）とデッキ定義の
-   両方から集めるため、即席デッキ・オンラインの相手デッキでも漏れない */
+   両方から集めるため、ごちゃまぜデッキ・オンラインの相手デッキでも漏れない */
 function battleArtSrcs(){
 const srcs=["assets/img/img-27086c.jpg"];
 if(typeof G==="undefined"||!G||!G.players) return srcs;
@@ -29163,12 +29331,14 @@ try{ const fd=currentFieldDesign(); if(fd&&fd.img) srcs.push(fd.img); }catch(e){
 if(hasGod) srcs.push("assets/img/img-7ae05e.jpg");
 return Array.from(new Set(srcs));
 }
-/* 対戦用イラスト一式を取得＋デコードし、全て終わるまで待つ（対戦開始前の
-   Now Loading画面から呼ばれる）。通常の先読みキュー（同時2件）とは別に
-   同時6件で読み、読み終わった分は固定保持して対戦中の押し出しを防ぐ。
-   失敗した画像は1回だけ再試行し、それでも駄目なら settled として進む
-   （表示時に通常読み込みされる）。回線が止まった場合の保険として全体で
-   45秒を上限とし、その時点で未完了分は先読みキューへ回して後追いさせる */
+/* 対戦用イラスト一式（自分と相手の両デッキの全カード＋カード裏面＋盤面背景）を
+   取得＋デコードし、全て終わるまで待つ（対戦開始前のNow Loading画面から
+   呼ばれる）。通常の先読みキュー（同時2件）とは別に同時6件で読み、
+   読み終わった分は固定保持して対戦中の押し出しを防ぐため、相手が召喚した
+   カードのイラストも表示時点で読み込み待ちにならない。失敗した画像は
+   最大3回まで再試行し、それでも駄目なら settled として進む（表示時に
+   通常読み込みされる）。回線が止まった場合の保険として全体で90秒を
+   上限とし、その時点で未完了分は先読みキューへ回して後追いさせる */
 function loadBattleArt(){
 const srcs=battleArtSrcs();
 artPinnedSrcs=new Set(srcs);
@@ -29181,8 +29351,8 @@ const rest=srcs.filter(s=>!artPreloadDone.has(s));
 if(rest.length) artPreload(rest, true); /* 上限で切り上げた分は後追いで読み込む */
 resolve({total:srcs.length, ready:ready});
 };
-const timer=setTimeout(finish, 45000);
-const one=function(src, retried){
+const timer=setTimeout(finish, 90000);
+const one=function(src, attempt){
 return new Promise(function(res){
 const kept=artPreloadImgs[src];
 if(kept&&kept.complete&&kept.naturalWidth>0){
@@ -29198,7 +29368,7 @@ if(img.decode) img.decode().then(function(){ res(true); }, function(){ res(true)
 else res(true);
 };
 img.onerror=function(){
-if(!retried) setTimeout(function(){ one(src, true).then(res); }, 300);
+if(attempt<2) setTimeout(function(){ one(src, attempt+1).then(res); }, 300*(attempt+1));
 else res(false);
 };
 img.src=src;
@@ -29207,7 +29377,7 @@ img.src=src;
 const worker=function(){
 if(idx>=srcs.length) return Promise.resolve();
 const src=srcs[idx++];
-return one(src, false).then(function(ok){
+return one(src, 0).then(function(ok){
 if(ok) ready++;
 settled++;
 if(settled>=srcs.length){ clearTimeout(timer); finish(); }
@@ -29392,7 +29562,7 @@ if(G&&$("#game").dataset.open==="1"){ $("#game").style.display="flex";} else { $
    対戦時は DECKS.F として通常デッキと同じ経路（buildDeck）で扱い、
    盤面背景はオリジナルデッキ専用画像（assets/board-original.jpg）を使う（render の data-bg="F"／"H" 用CSS）。
    テーマ曲はオリジナルデッキ専用曲（BBGM_FILESのキー"F"）を使う。
-   CPUのデッキ選択はA〜Eと「即席デッキ」（キー"I"。所持カードからタイトルで
+   CPUのデッキ選択はA〜Eと「ごちゃまぜデッキ」（キー"I"。所持カードからタイトルで
    開始するたびに組み直すCPU専用デッキで、構築は prepareImprovisedCpuDeck が行う。
    「もう一度対戦」では直前の内容を引き継ぐ） */
 const CUSTOM_DECK_KEY="animaria-original-deck-v1";
@@ -29933,8 +30103,8 @@ playSe("decide");
 closeFieldModal();
 });
 loadFieldDesign();
-/* ============ 即席デッキ（CPU専用） ============
-   タイトル画面の「CPUのデッキ」で「即席デッキ」を選んだ時の対戦相手。
+/* ============ ごちゃまぜデッキ（CPU専用） ============
+   タイトル画面の「CPUのデッキ」で「ごちゃまぜデッキ」を選んだ時の対戦相手。
    対戦開始のたびに、プレイヤーが所有しているカード（デッキA〜Eの全カード＋
    所持しているStorage 1のカード。Agent BonclarsとSecretは除く）の中から
    CPUがその場で30枚のデッキを組み、DECKS.I として通常デッキと同じ経路
@@ -29959,11 +30129,11 @@ loadFieldDesign();
    隠しデッキ：フィールドデザイン「Agent Bonclars」解放済みの場合のみ、
    難易度ごとの確率（弱い3%／普通6%／強い10%）でAgent Bonclars全10種を
    3枚ずつ入れたデッキ＋Agent Bonclarsフィールドになる。
-   「もう一度対戦」では組み直さず、直前の即席デッキ（隠しデッキだった
+   「もう一度対戦」では組み直さず、直前のごちゃまぜデッキ（隠しデッキだった
    場合はその隠しデッキ）をそのまま引き継ぐ
    （startGame 側で lastImprovised から復元する） */
 /* IMPROVISED-BEGIN */
-/* 即席デッキの難易度別調整用定数。quotas＝RANK0〜3の枚数配分の基本値
+/* ごちゃまぜデッキの難易度別調整用定数。quotas＝RANK0〜3の枚数配分の基本値
    （合計30枚のまま少しだけずらす範囲が quotaMin〜quotaMax）、
    manaTargets＝マナ・ソウルの目標枚数の候補、groupRate＝関連カードの
    グループ投入率への倍率、reverseRate＝リバース型を引く確率、
@@ -30031,9 +30201,9 @@ const pool=[], seen={};
 ["A","B","C","D","E"].forEach(function(k){ DECKS[k].cards.forEach(function(c){ if(seen[c.id]) return; seen[c.id]=1; pool.push({card:c, cap:c.rank===3?1:3, storage:false}); }); });
 STORAGE1.forEach(function(c){ const cap=Math.min(c.rank===3?1:3, ownedCards[c.id]||0); if(cap>0) pool.push({card:c, cap:cap, storage:true}); });
 if(!UNRELEASED_CARDS_HIDDEN){
-STORAGE2.forEach(function(c){ pool.push({card:c, cap:c.rank===3?1:3, storage:true}); }); /* Absolute Forcesはテストプレイ用に全解放のため、即席デッキにも入る */
-NEW_STORAGE2.forEach(function(c){ pool.push({card:c, cap:3, storage:true}); }); /* 新Storage 2もテストプレイ用に全解放のため、即席デッキにも入る */
-} /* 未公開ゲート中はCPU即席デッキにも入れない（関連グループ定義は候補不在で自然に不成立になる） */
+STORAGE2.forEach(function(c){ pool.push({card:c, cap:c.rank===3?1:3, storage:true}); }); /* Absolute Forcesはテストプレイ用に全解放のため、ごちゃまぜデッキにも入る */
+NEW_STORAGE2.forEach(function(c){ pool.push({card:c, cap:3, storage:true}); }); /* 新Storage 2もテストプレイ用に全解放のため、ごちゃまぜデッキにも入る */
+} /* 未公開ゲート中はCPUごちゃまぜデッキにも入れない（関連グループ定義は候補不在で自然に不成立になる） */
 return pool;
 }
 /* RANKごとの枚数：難易度ごとの基本配分から、合計30枚のまま少しだけずらす。
@@ -30247,7 +30417,7 @@ counts={}; AGENT_BONCLARS.forEach(function(c){ counts[c.id]=3; });
 field=bonField;
 }else{
 counts=buildImprovisedCounts(diff).counts;
-const fields=FIELD_DESIGNS.filter(function(d){ return d.id!=="BONCLARS"&&d.id!=="ABSOLUTE_FORCES"&&d.id!=="CURSED_TRIANGLE"&&fieldDesignUnlocked(d); }); /* シークレットデザイン（Agent Bonclars／Absolute Forces／Cursed Triangle）は即席デッキのランダム抽選には含めない */
+const fields=FIELD_DESIGNS.filter(function(d){ return d.id!=="BONCLARS"&&d.id!=="ABSOLUTE_FORCES"&&d.id!=="CURSED_TRIANGLE"&&fieldDesignUnlocked(d); }); /* シークレットデザイン（Agent Bonclars／Absolute Forces／Cursed Triangle）はごちゃまぜデッキのランダム抽選には含めない */
 field=fields[impRnd(fields.length)]||FIELD_DESIGNS[0];
 }
 const cards=[];
@@ -30256,7 +30426,7 @@ if(counts[id]<=0||!DEF[id]) continue;
 const cp={}; for(const p in DEF[id]) cp[p]=DEF[id][p];
 cp.n=counts[id]; cards.push(cp);
 }
-DECKS.I={name:"即席デッキ", cards:cards};
+DECKS.I={name:"ごちゃまぜデッキ", cards:cards};
 return {hidden:hidden, field:field};
 }
 /* IMPROVISED-END */
@@ -31354,7 +31524,7 @@ function netWaitReady(){
     var finish=function(){ if(done) return; done=true; try{ ref.off("value", onV); }catch(e){} resolve(); };
     var onV=function(snap){ if(snap && snap.val()===true) finish(); };
     ref.on("value", onV);
-    setTimeout(finish, 30000); /* 相手の準備が取れなくても対戦は開始する（状態は後から同期される） */
+    setTimeout(finish, 120000); /* 相手の準備（両デッキのイラスト・戦闘BGM・終盤BGMの完全な読み込み）が取れなくても、読み込み側の上限（90秒）を過ぎたら対戦は開始する（状態は後から同期される） */
   });
 }
 async function netStartGame(myKey, oppKey){
@@ -31388,7 +31558,14 @@ async function netStartGame(myKey, oppKey){
   hidePromptModal();
   tutor=null;
   lastCpuKey=oppKey;
-  await waitBattleAssetsReady(preloadBattleSeBuffers()); /* CPU戦と同じく、両デッキのイラスト全てとSE（上限3秒）の読み込み完了を待ってから盤面を表示・公開する（ゲスト側も準備完了の合図前に同じ読み込みを済ませる） */
+  /* CPU戦と同じく、対戦BGMのテーマ判定と開始保留を読み込み待ちの前に済ませ、
+     テーマ曲と終盤BGM（創造神アニマリア入りデッキでは専用BGMも）を
+     対戦開始前に完全に読み込んで保持する */
+  stopBattleBgmNow(); bbgmWanted=false; bbgmKey=null; bbgmLate=false; bbgmGod=false;
+  var themeKeyRaw = SET.theme==="me"? G.players[0].deckKey : (SET.theme && DECKS[SET.theme])? SET.theme : G.players[1].deckKey;
+  var themeKey = resolveBattleBgmKey(themeKeyRaw); /* オリジナルデッキ（自分の"F"／相手の"H"）には専用のテーマ曲があるため基本的にはそのままキーとして使うが、自分の"F"では選択中のフィールドデザインのフィールドBGM（各ストラクチャーデッキのフィールドは対応デッキのキー"A"〜"E"、「ANIMARIA」は"N"等）へ差し替える（resolveBattleBgmKey） */
+  bbgmPending = BBGM_FILES[themeKey] ? themeKey : null;
+  await waitBattleAssetsReady(preloadBattleSeBuffers(), battleBgmPreloadKeys(themeKey)); /* CPU戦と同じく、両デッキのイラスト全て、戦闘BGMと終盤BGMの完全な読み込み、SE（上限3秒）の読み込み完了を待ってから盤面を表示・公開する（ゲスト側も準備完了の合図前に同じ読み込みを済ませる） */
   $("#setup").style.display="none";
   var hw=$("#howto"); if(hw) hw.style.display="none";
   var cl=$("#cardlist"); if(cl) cl.style.display="none";
@@ -31397,11 +31574,9 @@ async function netStartGame(myKey, oppKey){
   $("#game").style.display="flex";
   window.scrollTo(0,0);
   log("対戦開始：あなた＝"+DECKS[myKey].name+"／相手＝"+DECKS[oppKey].name);
-  stopBattleBgmNow(); bbgmWanted=false; bbgmKey=null; bbgmLate=false; bbgmGod=false;
-  var themeKeyRaw = SET.theme==="me"? G.players[0].deckKey : (SET.theme && DECKS[SET.theme])? SET.theme : G.players[1].deckKey;
-  var themeKey = resolveBattleBgmKey(themeKeyRaw); /* オリジナルデッキ（自分の"F"／相手の"H"）には専用のテーマ曲があるため基本的にはそのままキーとして使うが、自分の"F"では選択中のフィールドデザインのフィールドBGM（各ストラクチャーデッキのフィールドは対応デッキのキー"A"〜"E"、「ANIMARIA」は"N"等）へ差し替える（resolveBattleBgmKey） */
-  bbgmPending = BBGM_FILES[themeKey] ? themeKey : null;
-if(bbgmPending) loadBattleBgmBuffer(bbgmPending); /* 先行・後行決定の間に、その対戦で鳴らす1曲だけを読み込んでおく */
+  /* 対戦BGMのテーマ判定・開始保留・完全な読み込みは盤面表示前の
+     waitBattleAssetsReady までに済ませてある。実際の開始は最初の
+     beginTurnで「Turn 1」バナー表示と同時に行う */
   for(var s0=0;s0<2;s0++) for(var i0=0;i0<4;i0++) G.players[s0].hand.push(G.players[s0].deck.shift());
   for(var s1=0;s1<2;s1++){ var bgImg=new Image(); bgImg.src=((G.players[s1].deckKey==="F"||G.players[s1].deckKey==="H")? "assets/board-original.jpg": "assets/board-"+G.players[s1].deckKey.toLowerCase()+".jpg"); }
   render(); netPublish();
@@ -31878,12 +32053,20 @@ window.__NETB={
     enterGuestScreen(NET.myKey, NET.oppKey);
     netSetupPresence();
     netWatchAborted();
+    /* 対戦BGMのテーマ判定（applyGuestStateで鳴らし始める時と同じ判定）と
+       前の対戦のBGMのリセットを、状態リスナーを付ける前に済ませる。
+       テーマ曲と終盤BGM（創造神アニマリア入りデッキでは専用BGMも）を
+       準備完了の合図前に完全に読み込んで保持する */
+    stopBattleBgmNow(); bbgmWanted=false; bbgmKey=null; bbgmLate=false; bbgmGod=false; bbgmPending=null;
+    var guestThemeKeyRaw = SET.theme==="me"? NET.myKey : (SET.theme && DECKS[SET.theme])? SET.theme : NET.oppKey;
+    var guestThemeKey = resolveBattleBgmKey(guestThemeKeyRaw);
     attachGuestListeners();
     overrideToTitle(true);
-    /* 両デッキのイラスト全てとSE（上限3秒）の読み込みが終わってから準備完了を
-       ホストへ知らせる（ホストはこの合図を待って対戦を開始するため、盤面表示後に
-       イラストが遅れて反映されることがなくなる。待ちの間はNow Loading画面が出る） */
-    try{ await waitBattleAssetsReady(preloadBattleSeBuffers()); }catch(e){}
+    /* 両デッキのイラスト全て、戦闘BGMと終盤BGMの完全な読み込み、SE（上限3秒）の
+       読み込みが終わってから準備完了をホストへ知らせる（ホストはこの合図を
+       待って対戦を開始するため、盤面表示後にイラストが遅れて反映されることが
+       なくなる。待ちの間はNow Loading画面が出る） */
+    try{ await waitBattleAssetsReady(preloadBattleSeBuffers(), battleBgmPreloadKeys(guestThemeKey)); }catch(e){}
     try{ NET.battleRef.child("ready/guest").set(true); }catch(e){}
   },
   rematchUI:function(state){ netRematchUI(state); },
