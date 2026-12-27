@@ -4049,6 +4049,7 @@ padding:24px 20px 20px; display:flex; flex-direction:column; box-shadow:0 18px 5
 @keyframes pmIn{from{opacity:0; transform:scale(.93) translateY(10px);}to{opacity:1; transform:scale(1) translateY(0);}}
 @media (prefers-reduced-motion: reduce){.pm-panel{animation:none;}}
 .pm-title{font-size:21px; font-weight:800; color:var(--gold2); line-height:1.4; margin-bottom:9px;}
+.pm-title:empty{display:none; margin-bottom:0;}
 .pm-sub{font-size:14.5px; line-height:1.65; margin-bottom:20px;}
 .pm-sub:empty{display:none; margin-bottom:0;}
 /* 効果で墓地へ送った枚数のカウンター（刺客のヨネロスの反復選択ウィンドウ専用）。
@@ -20482,8 +20483,11 @@ const foes=destroyableFoes(p);
 if(foes.length){
 let target=null;
 if(p===0||isRemoteSeat(p)){
+const goAragami=await askEffectConfirm(p,DEF[inst.def].name+"の効果を発動して相手のカードを破壊し、ターン終了時にこのカードを墓地の底へ送りますか？");
+if(goAragami){
 const v=await pickOpponentFieldTarget(p,"茨纏いの荒神の効果","リザレクションの効果で再び召喚された時、相手のフィールドゾーンのモンスター1体を破壊できます。破壊するモンスターを選んでください。", foes, {cancelLabel:"破壊しない"});
 if(v!==-1) target=foes.find(m=>m.uid===v)||null;
+} else log("茨纏いの荒神の効果は発動しなかった。");
 } else {
 target=cpuChooseDestroyTarget(p,foes);
 }
@@ -21597,8 +21601,8 @@ if(!viableMana.length) return -1;
 if(allowSkip&&cpuRollMistake("manaSummonSkip")) return -1;
 return cpuMistakePick(viableMana, "manaSummon", p).i;
 }
-/* 手札にある【マナ・ソウル】の墓地効果を持ったカード1枚を墓地トップへ送る（インプ用）。
-   送るかどうかは任意：プレイヤーは名称リストから選ぶ（送らない選択あり）、
+/* 手札にある【マナ・ソウル】の墓地効果を持ったカード1枚を墓地トップへ送る（インプ／リブレ用）。
+   送るかどうかは任意：プレイヤーは手札を直接タップして詳細から選ぶ（送らない選択あり）、
    CPUは最も価値の低い候補を送る。
    送ったカードは墓地トップへ置かれるため、そのカードの「置かれた時」墓地効果（【マナ・ソウル】等）も処理される。
    実際に送ったら true を返す */
@@ -21608,7 +21612,7 @@ const targets=pl.hand.map((c,i)=>({c,i})).filter(x=>DEF[x.c.def].grave[0]==="man
 if(!targets.length||G.over) return false;
 let pick=null;
 if(p===0||isRemoteSeat(p)){
-const v=await pickOwnCard(p, title, "自分の手札にある【マナ・ソウル】の墓地効果を持ったカードを1枚墓地トップへ送ることができます。送るカードを選んでください。","hand",targets.map(x=>x.c),{cancelLabel:"送らない", discardList:true});
+const v=await pickOwnCard(p, title, "自分の手札にある【マナ・ソウル】の墓地効果を持ったカードを1枚墓地トップへ送ることができます。送るカードを選んでください。","hand",targets.map(x=>x.c),{cancelLabel:"送らない", graveHighlight:"mana", hint:"手札の【マナ・ソウル】持ちをタップ→「決定」"});
 if(v==null||v<0) return false;
 pick=targets.find(x=>x.c.uid===v)||null;
 if(!pick) return false;
@@ -21677,7 +21681,7 @@ async function teachOnSummon(p, inst){
 const pl=G.players[p], foe=G.players[1-p];
 if(G.over||DEF[inst.def].fx!=="s1-teach"||!findOnField(p, inst.uid)) return;
 if(abHandCount(p)<1||!foe.deck.length) return;
-const goTeach=await askYesNo(p,"尖兵のティーチの効果","召喚した時：手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、相手に2ダメージを与えることができます。発動しますか？");
+const goTeach=await askEffectConfirm(p,"Ａ・Ｂ　尖兵のティーチの効果を発動して手札の『Ａ・Ｂ』カード1枚を墓地へ送り、相手に2ダメージを与えますか？",{cpuTitle:"尖兵のティーチの効果",cpuSub:"召喚した時：手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、相手に2ダメージを与えることができます。発動しますか？"});
 if(!goTeach||G.over||abHandCount(p)<1||!findOnField(p, inst.uid)||!foe.deck.length) return;
 fxNote(p,"s1-teach");
 await playFxFlash(inst.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札のA・Bのカードを墓地へ送って相手のデッキを削る */
@@ -21814,7 +21818,7 @@ if(G.over||!findOnField(p, inst.uid)) return;
 const foesE=destroyableFoes(p);
 if(!foesE.length) return;
 let goE;
-if(p===0||isRemoteSeat(p)) goE=await askYesNo(p,"エイリアン・エリートの効果","相手フィールドゾーンのカード1枚を選んで破壊できます。発動しますか？");
+if(p===0||isRemoteSeat(p)) goE=await askEffectConfirm(p,"エイリアン・エリートの効果を発動して相手のカードを破壊し、次の自分のターン終了時までこのカードのPOWERを＋2しますか？");
 else goE = Math.max.apply(null, foesE.map(m=>effPower(1-p,m)))>=2 || G.diff==="hard";
 if(!goE||G.over||!findOnField(p, inst.uid)) return;
 const foesE2=destroyableFoes(p); if(!foesE2.length) return;
@@ -21828,13 +21832,13 @@ if(targetE && findOnField(1-p, targetE.uid)){ fxNote(p,"s1-elite"); await playFx
 if(!G.over && findOnField(p, inst.uid)){ inst.elitePlus=2; inst.eliteSummonTurns=G.turnsTaken||0; log("エイリアン・エリートの効果：次の自分のターン終了時までPOWER＋2。"); render(); addPowerFloat(inst.uid, 2);}}
 }
 /* 手札を1枚墓地トップへ送る共通処理（坑道の捕食者ワームイーターの表側化効果用）。
-   プレイヤーは送るカードを選ぶ（送らない選択あり）、CPUは最も価値の低いカードを送る。
+   プレイヤーは手札を直接タップして詳細から選ぶ（送らない選択あり）、CPUは最も価値の低いカードを送る。
    送ったカードは墓地トップへ置かれ、墓地効果も処理される。送ったら true */
 async function discardHandToGraveTop(p, title){
 const pl=G.players[p]; if(!pl.hand.length||G.over) return false;
 let di=-1;
 if(p===0||isRemoteSeat(p)){
-const v=await pickOwnCard(p, title, "墓地へ送る手札のカードを1枚選んでください。送ったカードは墓地トップへ置かれます。","hand",pl.hand,{cancelLabel:"送らない", discardList:true});
+const v=await pickOwnCard(p, title, "墓地へ送る手札のカードを1枚選んでください。送ったカードは墓地トップへ置かれます。","hand",pl.hand,{cancelLabel:"送らない"});
 di=pl.hand.findIndex(c=>c.uid===v);
 } else {
 di=cpuMistakePick(pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p).i;
@@ -21922,7 +21926,7 @@ if(d.fx==="e-minotaur"){
 const foesM=destroyableFoes(p);
 if(foesM.length && findOnField(p, inst.uid)){
 let goM;
-if(p===0||isRemoteSeat(p)) goM=await askYesNo(p,"ミノタウロス・レイジの効果","相手のフィールドゾーンにいるモンスター1体を破壊しますか？（使用した場合、このカードはターン終了時に墓地の底へ送られます）");
+if(p===0||isRemoteSeat(p)) goM=await askEffectConfirm(p,"ミノタウロス・レイジの効果を発動して相手のカードを破壊し、ターン終了時にこのカードを墓地の底へ送りますか？");
 else goM = Math.max.apply(null, foesM.map(m=>effPower(1-p,m)))>=3 || G.diff==="hard";
 if(goM && !G.over && findOnField(p, inst.uid)){
 const foesM2=destroyableFoes(p);
@@ -22085,7 +22089,7 @@ const manaCandsM=pl.mana.map((c,i)=>({c,i})).filter(x=>x.c);
 const soulCandsM=pl.hand.map((c,i)=>({c,i})).filter(x=>DEF[x.c.def].grave[0]==="mana");
 if(manaCandsM.length&&soulCandsM.length&&findOnField(p,inst.uid)&&!G.over){
 let goM;
-if(p===0||isRemoteSeat(p)) goM=await askYesNo(p,"デビル・マーメイドの効果","自分のマナゾーンのカード1枚を手札に戻し、手札の【マナ・ソウル】の墓地効果を持つカード1枚をマナカードとしてマナゾーンにセットしますか？");
+if(p===0||isRemoteSeat(p)) goM=await askEffectConfirm(p,"デビル・マーメイドの効果を発動して自分のマナゾーンのカード1枚を手札に戻し、手札の【マナ・ソウル】の墓地効果を持つカード1枚をマナカードとしてマナゾーンにセットしますか？");
 else{
 const bestManaM=Math.max.apply(null, manaCandsM.map(x=>cpuManaCardValue(p,x.c)));
 const cheapSoulM=Math.min.apply(null, soulCandsM.map(x=>cpuCardValue(p,x.c)));
@@ -22144,7 +22148,7 @@ const targetsN=fieldList(1-p).filter(m=>!oppFxImmune(1-p, m));
 if(targetsN.length && foePlN.mana.indexOf(null)>=0 && findOnField(p, inst.uid)){
 const nightSorted=[...targetsN].sort((a,b)=>(foeThreatValue(p,b)-cpuManaCardValue(1-p,b)*.6)-(foeThreatValue(p,a)-cpuManaCardValue(1-p,a)*.6));
 const nightBest=nightSorted[0];
-const goN=(p===0||isRemoteSeat(p))? await askYesNo(p,"ナイト・ブリンガーの効果","相手フィールドゾーンのカード1枚を選んで、相手の空いているマナゾーンにマナカードとしてセットしますか？")
+const goN=(p===0||isRemoteSeat(p))? await askEffectConfirm(p,"ナイト・ブリンガーの効果を発動して相手のカードを相手のマナゾーンにマナカードとしてセットしますか？")
 : (G.diff==="easy"||cpuFlipDecision(foeThreatValue(p,nightBest)-cpuManaNeedValue(1-p)*1.1>(G.diff==="hard"? 2.2: .2), "yesNoFlip"));
 if(goN && findOnField(p, inst.uid) && foePlN.mana.indexOf(null)>=0){
 let targetN=cpuMistakePick(nightSorted, "destroyTarget", p);
@@ -22228,6 +22232,7 @@ if(findOnField(p, inst.uid)){
 const hasCostCardI=pl.hand.some(c=>DEF[c.def].grave[0]==="mana");
 let goImpSend=true;
 if(p===1&&!isRemoteSeat(p)) goImpSend = hasCostCardI && (pl.mana.some(c=>c&&DEF[c.def].rank===0) || manaCount(p)<3); /* CPU：RANK0の出現先があるか、マナを増やせる時だけ送る */
+else if(hasCostCardI) goImpSend=await askEffectConfirm(p,"バンディット・インプの効果を発動して手札の【マナ・ソウル】の墓地効果を持つカードを墓地トップに置きますか？");
 if(hasCostCardI && goImpSend){ fxNote(p,"imp"); await playFxFlash(inst.uid);} /* 固有効果の発動フラッシュ（2回）：実際に処理できる内容がある時だけ光る */
 const sentImp = (hasCostCardI && goImpSend)? await sendHandManaSoulToGraveTop(p, "バンディット・インプの効果"): false;
 if(sentImp &&!G.over && findOnField(p, inst.uid) && pl.mana.some(c=>c&&DEF[c.def].rank===0) && fieldList(p).length<3){
@@ -22311,7 +22316,12 @@ if(p===0||isRemoteSeat(p)){
    （手順8で対象にできるのはコアラキッドだけに制限し、「置かない」も出さない） */
 if(tutor && tutor.stage==="summonKobold"){ tutor.stage="koboldFx"; await tutorNarr([TN[5],TN[6],TN[7]]); }
 const kobTargets=(tutor && tutor.stage==="koboldFx")? targets.filter(x=>x.c.def==="a-koala"): targets;
-const v=await pickOwnCard(p,"コボルドの効果","手札の墓地効果が【アタック・ブースト】のカード1枚を墓地トップに置けます。置くカードを選んでください。","hand",kobTargets.map(x=>x.c),{cancelLabel:"置かない", discardList:true});
+let goKobold=false;
+do{ goKobold=await askEffectConfirm(p,"先陣の紅狼コボルドの効果を発動して手札の【アタック・ブースト】の墓地効果を持つカードを墓地トップに置きますか？"); }
+while(tutor && tutor.stage==="koboldFx" && !goKobold); /* チュートリアルでは手順どおり発動するまで問いかけを出し直す */
+let v=-1;
+if(goKobold) v=await pickOwnCard(p,"コボルドの効果","手札の墓地効果が【アタック・ブースト】のカード1枚を墓地トップに置けます。置くカードを選んでください。","hand",kobTargets.map(x=>x.c),{cancelLabel:(tutor&&tutor.stage==="koboldFx")?null:"置かない", graveHighlight:"boost", hint:"手札の【アタック・ブースト】持ちをタップ→「決定」"});
+else log("コボルドの効果は発動しなかった。");
 const hiK=pl.hand.findIndex(c=>c.uid===v);
 if(hiK>=0){ fxNote(p,"kobold"); await playFxFlash(inst.uid); const hrK2=handRectOf(p, hiK); const c=pl.hand.splice(hiK,1)[0]; playMillSe(); log("コボルドの効果で"+DEF[c.def].name+"を墓地トップに置いた。"); render(); await flyHandToGrave(p, hrK2, c); await sendToGraveTop(p,c);}
 /* チュートリアル手順9〜11：コアラキッドが墓地へ送られた後にナレーションを表示し、ターン終了だけができる状態へ進める */
@@ -22332,7 +22342,7 @@ const foesB=destroyableFoes(p);
 if(foesB.length && pl.deck.length>2 && findOnField(p, inst.uid)){
 const maxPwB=Math.max.apply(null, foesB.map(m=>effPower(1-p,m)));
 const buddyGain=cpuDestroyScore(p,cpuBestDestroyTarget(p,foesB))-(pl.deck.length<=6? 4: pl.deck.length<=10? 2.2: 1.2);
-const go = (p===0||isRemoteSeat(p))? await askYesNo(p,"バディマウスの効果","自分は2ダメージを受けて、相手のフィールドゾーンのモンスター1体を選んで破壊しますか？")
+const go = (p===0||isRemoteSeat(p))? await askEffectConfirm(p,"火走りの工作員バディマウスの効果を発動して自分は2ダメージを受け、相手のカードを破壊しますか？")
 : (G.diff==="easy"? (maxPwB>=2 && Math.random()<cpuMistakeRate("yesNoYesRate")): cpuFlipDecision(buddyGain>(G.diff==="hard"? 2.4: .4), "yesNoFlip"));
 if(go){
 fxNote(p,"buddy");
@@ -22424,9 +22434,13 @@ const foes=destroyableFoes(p);
 if(foes.length && findOnField(p, inst.uid)){
 let target=null;
 if(p===0||isRemoteSeat(p)){
+const goLilia=await askEffectConfirm(p,"銀雪の狩人リリアの効果を発動して相手のカードを破壊しますか？");
+if(!goLilia){ log("リリアの効果は発動しなかった。"); }
+else {
 const v=await pickOpponentFieldTarget(p,"リリアの効果","相手フィールドゾーンのモンスター1体を選んで破壊できます。破壊するモンスターを選んでください。", foes, {cancelLabel:"破壊しない"});
 if(v===-1){ log("リリアの効果は発動しなかった。"); }
 else target=foes.find(m=>m.uid===v)||null;
+}
 } else {
 target=cpuChooseDestroyTarget(p,foes);
 }
@@ -22497,7 +22511,7 @@ if(targets.length && findOnField(p, inst.uid)){
    CPUはリバース・バトルを墓地トップに置く利点が大きいため原則発動するが、
    候補が全て手札に残したい高価値カードの場合は見送ることがある */
 let goGear=true;
-if(p===0||isRemoteSeat(p)) goGear=await askYesNo(p,"ギア・メッセンジャーの効果","手札のリバース・バトルの墓地効果を持つカード1枚を墓地へ送りますか？");
+if(p===0||isRemoteSeat(p)) goGear=await askEffectConfirm(p,"ギア・メッセンジャーの効果を発動して手札の【リバース・バトル】の墓地効果を持つカードを墓地トップに置きますか？");
 else if(G.diff!=="easy"){
 const gearBest=Math.max.apply(null, targets.map(x=>cpuGraveTopGain(p,x.c)-cpuKeepValue(p,x.c)*.8));
 goGear=cpuFlipDecision(gearBest>(G.diff==="hard"? .4: -1.4), "graveSwapFlip");
@@ -22508,7 +22522,7 @@ fxNote(p,"gear");
 await playFxFlash(inst.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札を墓地へ送る */
 let pick=targets[0];
 if((p===0||isRemoteSeat(p))&&targets.length>1){
-const v=await pickOwnCard(p,"ギア・メッセンジャーの効果","手札のリバース・バトルの墓地効果を持つカード1枚を墓地へ送ります。送るカードを選んでください。","hand",targets.map(x=>x.c),{discardList:true});
+const v=await pickOwnCard(p,"ギア・メッセンジャーの効果","手札のリバース・バトルの墓地効果を持つカード1枚を墓地へ送ります。送るカードを選んでください。","hand",targets.map(x=>x.c),{graveHighlight:"reverse", hint:"手札の【リバース・バトル】持ちをタップ→「決定」"});
 pick=targets.find(x=>x.c.uid===v)||pick;
 } else if(p===1&&targets.length>1){
 pick=cpuMistakePick([...targets].sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p);
@@ -22534,7 +22548,7 @@ if(loc){
 /* 任意効果：発動するかどうかを確認する（CPUは手札にRANK0がある時だけ発動する） */
 const relicCands=pl.hand.filter(c=>DEF[c.def].rank===0);
 const goRelic = (p===0||isRemoteSeat(p))
-? await askYesNo(p,"レリック・ファクターの効果","このカードをデッキの底に戻し、墓地の底のカード1枚もデッキの底へ戻して、手札のRANK0のカード1枚を召喚しますか？")
+? await askEffectConfirm(p,"レリック・ファクターの効果を発動してこのカードと墓地の底のカード1枚をデッキの底に戻し、手札のRANK0のカード1枚を召喚しますか？")
 : (relicCands.length>0 && (G.diff==="easy"||cpuFlipDecision(Math.max.apply(null,relicCands.map(c=>handCardBattleValue(p,c)))-fieldMonsterValue(p,inst)+1.6>(G.diff==="hard"? .8: -1.2), "yesNoFlip")));
 if(!goRelic){ log("レリック・ファクターの効果は発動しなかった。"); }
 else {
@@ -22577,7 +22591,7 @@ if(targets.length && findOnField(p, inst.uid)){
 const scored=[...targets].sort((a,b)=> (DEF[b.def].power*2-fieldMonsterValue(p,b)*.6) - (DEF[a.def].power*2-fieldMonsterValue(p,a)*.6));
 let target=null;
 if(p===0||isRemoteSeat(p)){
-const go=await askYesNo(p,"スパーク・ユニコーンの効果","自分のモンスター1体のPOWERをターン終了時まで0にして、そのカードの元々のPOWERの数だけ相手にダメージを与えることができます。発動しますか？");
+const go=await askEffectConfirm(p,"スパーク・ユニコーンの効果を発動して自分のカード1体のPOWERをターン終了時まで0にし、その元々のPOWERの数だけ相手にダメージを与えますか？");
 if(!go){ log("スパーク・ユニコーンの効果は発動しなかった。"); }
 else if(targets.length===1) target=targets[0];
 else {
@@ -22614,7 +22628,7 @@ if(d.fx==="celestia"){
 if(fieldList(p).length<3 && findOnField(p, inst.uid)){
 const targets=pl.hand.map((c,i)=>({c,i})).filter(x=>DEF[x.c.def].rank===0);
 if(targets.length){
-const go=await askYesNo(p,"セレスティアの効果","手札のRANK0のカードを1体召喚しますか？");
+const go=await askEffectConfirm(p,"氷晶の聖騎士セレスティアの効果を発動して手札のRANK0のカード1枚を召喚しますか？",{cpuTitle:"セレスティアの効果",cpuSub:"手札のRANK0のカードを1体召喚しますか？"});
 if(go && fieldList(p).length<3){
 let idx;
 if(p===0||isRemoteSeat(p)){
@@ -22832,6 +22846,26 @@ async function askYesNo(side, title, sub){
   const v=await askChoice(0, title, sub, [{label:"発動する", value:"yes", cls:"primary small"},{label:"発動しない", value:"no", cls:"small"}]);
   return v==="yes";
 }
+/* フィールドゾーン／手札のカードを直接選択する効果の発動確認。
+   選択画面へ入る前に「◯◯の効果を発動して◯◯しますか？」と問いかけ、
+   その下に「はい／いいえ」を並べる。費用の支払いや使用済み処理より前に
+   呼ぶため、「いいえ」の場合は効果自体を発動せず、費用も消費しない。
+   既に同じ確認があった効果では、この問いかけへ置き換えて二重に出さない。
+   CPU席では画面を出さず、opts.cpu（真偽値／関数）または従来の
+   askYesNo と同じ aiPick（opts.cpuTitle／opts.cpuSub）で判断する。
+   オンライン対戦のゲスト席は askChoice のブリッジ経由で同じ問いかけが届く。
+   問いかけ文は見出し（.pm-title）ではなく本文（.pm-sub）として渡し、
+   他の選択ウィンドウの本文と同じフォントサイズで表示する */
+async function askEffectConfirm(side, question, opts){
+  opts=opts||{};
+  if(side===1 && !isRemoteSeat(side)){
+    if(typeof opts.cpu==="function") return !!opts.cpu();
+    if(typeof opts.cpu==="boolean") return opts.cpu;
+    return aiPick(opts.cpuTitle||question,[{value:"yes"},{value:"no"}],opts.cpuSub||question)==="yes";
+  }
+  const v=await askChoice(side, "", question, [{label:"はい", value:"yes", cls:"primary small"},{label:"いいえ", value:"no", cls:"small"}]);
+  return v==="yes";
+}
 /* ---- CPUの戦闘効果判断：確率ではなく「発動前／発動後の勝敗」を比べて決める ----
    role: "atk"=攻撃側として判断 / "def"=受ける側として判断。
    before/after: {aPw:攻撃側POWER, dPw:防御側POWER}（afterは効果適用後の予測値）。
@@ -22841,7 +22875,7 @@ async function askYesNo(side, title, sub){
 function battleOutcomeOf(my, foe, rev){ if(rev==null) rev=reverseActive(); return rev? (my<foe? 1: (my>foe? -1: 0)): (my>foe? 1: (my<foe? -1: 0));}
 async function askBattleFx(side, title, sub, role, before, after, opts){
   opts=opts||{};
-  if(side===0) return askYesNo(side, title, sub);
+  if(side===0) return opts.confirmQuestion? askEffectConfirm(side, opts.confirmQuestion): askYesNo(side, title, sub);
   const myB= role==="atk"? before.aPw: before.dPw, foeB= role==="atk"? before.dPw: before.aPw;
   const myA= role==="atk"? after.aPw: after.dPw, foeA= role==="atk"? after.dPw: after.aPw;
   const outB=battleOutcomeOf(myB,foeB,opts.rev), outA=battleOutcomeOf(myA,foeA,opts.rev);
@@ -22920,12 +22954,14 @@ async function tryYonerosFx(yoSide, attSide, atkInst, defSide, defInst){
     return !G.over && !!findOnField(yoSide, yoInst.uid) && !!findOnField(foeSide, foeInst.uid);
   };
   if(yoSide===0||isRemoteSeat(yoSide)){
-    /* プレイヤー：名称リストから手札の『Ａ・Ｂ』カードを1枚ずつ選び、
-       選ぶたびにそのカードを墓地へ送って（墓地効果も処理して）選択を出し直す。
-       「墓地に送るのをやめる」を選ぶか、払えるA・Bカードが手札から
-       無くなるまで繰り返す。既に墓地へ送ったカードの枚数は選択ウィンドウ内の
-       カウンター（extra.count）に表示する。
+    /* プレイヤー：発動確認の後、手札の『Ａ・Ｂ』カードを直接タップして
+       詳細から1枚ずつ選び、選ぶたびにそのカードを墓地へ送って
+       （墓地効果も処理して）選択を出し直す。「墓地に送るのをやめる」を
+       選ぶか、払えるA・Bカードが手札から無くなるまで繰り返す。
+       既に墓地へ送ったカードの枚数は選択案内の中に表示する。
        制限時間切れの既定は「やめる」（オンライン側の既定値が -1 になる） */
+    const goYo=await askEffectConfirm(yoSide,"Ａ・Ｂ　刺客のヨネロスの効果を発動して手札の『Ａ・Ｂ』カードを任意の枚数墓地へ送り、送った枚数分だけ戦闘を行う相手カードのPOWERをターン終了時まで下げますか？");
+    if(!goYo) return;
     while(!G.over){
       if(abHandCount(yoSide)<1) break;
       if(!findOnField(yoSide, yoInst.uid)||!findOnField(foeSide, foeInst.uid)) break;
@@ -22934,8 +22970,8 @@ async function tryYonerosFx(yoSide, attSide, atkInst, defSide, defInst){
       if(!targetsYo.length) break;
       const curFoePw=effPower(foeSide, foeInst, {foe:yoInst, atk:foeSide===attSide});
       const uidYo=await pickOwnCard(yoSide, title,
-        "墓地へ送る『Ａ・Ｂ』カードを1枚選んでください。送った枚数分、ターン終了時まで戦闘を行う相手カード（"+DEF[foeInst.def].name+"）のPOWERが下がります。（相手の現在のPOWER "+curFoePw+"）",
-        "hand", targetsYo.map(x=>x.c), {cancelLabel:"墓地に送るのをやめる", confirmSe:"select", discardList:true, count:paidYo});
+        "墓地へ送る『Ａ・Ｂ』カードを1枚選んでください。送った枚数分、ターン終了時まで戦闘を行う相手カード（"+DEF[foeInst.def].name+"）のPOWERが下がります。（相手の現在のPOWER "+curFoePw+"／この効果で墓地へ送ったカード："+paidYo+"枚）",
+        "hand", targetsYo.map(x=>x.c), {cancelLabel:"墓地に送るのをやめる", confirmSe:"select", hint:"手札の『Ａ・Ｂ』カードをタップ→「決定」"});
       const vYo=plYo.hand.findIndex(c=>c.uid===uidYo);
       if(typeof vYo!=="number"||vYo<0) break; /* 「墓地に送るのをやめる」／時間切れ */
       if(vYo>=plYo.hand.length||!isABCard(plYo.hand[vYo])) continue; /* 手札が変わっていたら選び直す */
@@ -23005,7 +23041,7 @@ async function resolveBattle(attSide, atkInst, defInst){
 if(aDef.fx==="s1-tumio" && defInst && abHandCount(attSide)>=2){
 const bTuA=effPower(attSide, atkInst, {foe:defInst, atk:true});
 const bTuD=effPower(defSide, defInst, {foe:atkInst});
-const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札にある『Ａ・Ｂ』カードを2枚墓地へ送って、ターン終了時までこのカードのPOWERを＋2しますか？","atk",{aPw:bTuA,dPw:bTuD},{aPw:bTuA+2,dPw:bTuD},{rev:battleReverseFor(atkInst, defInst), costValue:(attSide===1&&!isRemoteSeat(attSide))? cpuHandLoss(attSide,x=>isABCard(x),2): 0});
+const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札にある『Ａ・Ｂ』カードを2枚墓地へ送って、ターン終了時までこのカードのPOWERを＋2しますか？","atk",{aPw:bTuA,dPw:bTuD},{aPw:bTuA+2,dPw:bTuD},{rev:battleReverseFor(atkInst, defInst), costValue:(attSide===1&&!isRemoteSeat(attSide))? cpuHandLoss(attSide,x=>isABCard(x),2): 0, confirmQuestion:"Ａ・Ｂ　弑逆のトゥミオの効果を発動して手札の『Ａ・Ｂ』カード2枚を墓地へ送り、このカードのPOWERをターン終了時まで＋2しますか？"});
     if(goTu && abHandCount(attSide)>=2 && findOnField(attSide, atkInst.uid)){
       fxNote(attSide,"s1-tumio");
       await playFxFlash(atkInst.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札のA・Bのカード2枚を墓地へ送ってPOWER＋2する */
@@ -23159,7 +23195,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
     }
     if(dDef.fx==="s1-wormeater" && findOnField(defSide, defInst.uid) && D2.hand.length){
       let goW; if(defSide===1&&!isRemoteSeat(defSide)) goW=G.diff==="easy"? D2.hand.length>=2: (D2.hand.length>=2&&cpuHandLoss(defSide,null,1)<(G.diff==="hard"? 1.6: 2.6));
-      else goW=await askYesNo(defSide,"坑道の捕食者ワームイーターの効果","表にして、手札のカード1枚を墓地へ送りますか？");
+      else goW=await askEffectConfirm(defSide,"坑道の捕食者ワームイーターの効果を発動してこのカードを表向きにし、手札のカード1枚を墓地へ送りますか？");
       if(goW && !G.over && findOnField(defSide, defInst.uid)){ fxNote(defSide,"s1-wormeater"); await playFxFlash(defInst.uid); await discardHandToGraveTop(defSide,"坑道の捕食者ワームイーターの効果"); if(G.over){ render(); return "abort"; } }
     }
     if(dDef.fx==="s1-amnesia" && findOnField(defSide, defInst.uid)){
@@ -23191,7 +23227,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
           const pursSac=Math.min.apply(null, ownTargets.map(m=>fieldMonsterValue(defSide,m)-cpuGraveTopGain(defSide,m)*.8));
           goP = G.diff==="easy"? (foeTargets.some(m=>effPower(attSide, m)>=3) || outP>=0)
               : cpuFlipDecision(pursGain>pursSac-(outP>=0? 3: 0)+(G.diff==="hard"? .6: -1), "yesNoFlip");
-        } else goP=await askYesNo(defSide,"深淵の追走者の効果","表にして、自分と相手のフィールドゾーンにあるカードを1枚ずつ選んで破壊しますか？");
+        } else goP=await askEffectConfirm(defSide,"深淵の追走者の効果を発動してこのカードを表向きにし、自分と相手のカードを1枚ずつ破壊しますか？");
       }
       if(goP && !G.over && findOnField(defSide, defInst.uid) && destroyableFoes(defSide).length){
         fxNote(defSide,"s1-pursuer");
@@ -23405,7 +23441,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
           useLulu= outStay<=0 && bestOutL>outStay;
         }
       } else {
-        useLulu=await askYesNo(defSide,"ルルーの効果","コストなしで、ルルーを手札に戻し、手札のRANK0カードと入れ替えて戦闘を再開しますか？");
+        useLulu=await askEffectConfirm(defSide,"身代わりの氷人形ルルーの効果を発動してこのカードを手札に戻し、手札のRANK0のカードと入れ替えて戦闘を再開しますか？");
       }
       if(useLulu){
         fxNote(defSide,"lulu");
@@ -23481,7 +23517,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
           useTik= outStayT<=0 && bestLossT<lossT(defInst)-.5;
         }
       } else {
-        useTik=await askYesNo(defSide,"隠密のティケシの効果","ティケシを手札に戻し、他の自分のモンスターに攻撃対象を移し替えますか？");
+        useTik=await askEffectConfirm(defSide,DEF[defInst.def].name+"の効果を発動してこのカードを手札に戻し、他の自分のカードに攻撃対象を移し替えますか？");
       }
       if(useTik && findOnField(defSide, defInst.uid)){
         fxNote(defSide,"s1-tikeshi");
@@ -23554,7 +23590,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
         const outCrow=battleOutcomeOf(bD, bA, battleReverseFor(atkInst, defInst));
         useCrow= outCrow<0 && (G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate"): cpuFlipDecision(fieldList(defSide).length>=2, "yesNoFlip"));
       } else {
-        useCrow=await askYesNo(defSide,"喧騒の山烏の効果","このカードを墓地へ送り、その後、手札のカードを1枚捨てることができます。（攻撃宣言をした相手のモンスターは再び攻撃できます）発動しますか？");
+        useCrow=await askEffectConfirm(defSide,"喧騒の山烏の効果を発動してこのカードを墓地へ送り、その後、手札のカードを1枚捨てますか？（攻撃宣言をした相手のモンスターは再び攻撃できます）");
       }
       if(useCrow && findOnField(defSide, defInst.uid)){
         fxNote(defSide,"crow");
@@ -23576,7 +23612,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
         if(D.hand.length){
           let diCrow=-1;
           if(defSide===0||isRemoteSeat(defSide)){
-            const v=await pickOwnCard(defSide,"喧騒の山烏の効果：手札を捨てる","捨てる手札のカードを1枚選んでください。捨てたカードは墓地トップへ置かれます。","hand",D.hand,{cancelLabel:"捨てない", discardList:true});
+            const v=await pickOwnCard(defSide,"喧騒の山烏の効果：手札を捨てる","捨てる手札のカードを1枚選んでください。捨てたカードは墓地トップへ置かれます。","hand",D.hand,{cancelLabel:"捨てない"});
             diCrow=D.hand.findIndex(c=>c.uid===v);
           } else if(D.hand.length){
             /* CPUは、捨てることで得をする（墓地効果が強い）手札がある時だけ捨てる */
@@ -23621,7 +23657,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
         useDeer= outDeer<0 && (G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate")
           : cpuFlipDecision(cpuHandLoss(defSide,null,2) < fieldMonsterValue(defSide,defInst)+deerExcess*2+(G.diff==="hard"?0:2.5), "yesNoFlip"));
       } else {
-        useDeer=await askYesNo(defSide,"渡りの豊穣鹿の効果","手札のカードを2枚墓地へ送ることで、この攻撃を無効にできます。発動しますか？");
+        useDeer=await askEffectConfirm(defSide,"渡りの豊穣鹿の効果を発動して手札のカード2枚を墓地へ送り、この攻撃を無効にしますか？");
       }
       if(useDeer && D.hand.length>=2 && findOnField(defSide, defInst.uid)){
         fxNote(defSide,"deer");
@@ -23632,7 +23668,7 @@ const goTu=await askBattleFx(attSide,"弑逆のトゥミオの効果","手札に
         while(paidDeer<2 && D.hand.length && !G.over){
           let di=0;
           if((defSide===0||isRemoteSeat(defSide)) && D.hand.length>1){
-            const v=await pickOwnCard(defSide,"渡りの豊穣鹿の効果：手札を選んでください","攻撃を無効にするため、墓地へ送る手札を1枚選んでください（あと"+(2-paidDeer)+"枚）。送ったカードは墓地トップへ置かれます。","hand",D.hand,{discardList:true});
+            const v=await pickOwnCard(defSide,"渡りの豊穣鹿の効果：手札を選んでください","攻撃を無効にするため、墓地へ送る手札を1枚選んでください（あと"+(2-paidDeer)+"枚）。送ったカードは墓地トップへ置かれます。","hand",D.hand);
             di=D.hand.findIndex(c=>c.uid===v); if(di<0) di=0;
           } else if(defSide===1 && D.hand.length>1){
             di=cpuMistakePick(D.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(defSide,a.c)-cpuCardValue(defSide,b.c)), "discard", defSide).i;
@@ -24078,7 +24114,7 @@ if(d.fx==="tiger" && wasAttacker && manaCount(p)>=1 && findOnField(p, winnerInst
     const targetsF=pl.hand.map((c,i)=>({c,i})).filter(x=>DEF[x.c.def].rank===0 && x.c.def!=="a-falcon");
     if(targetsF.length){
       const maxPwF=Math.max.apply(null, targetsF.map(x=>DEF[x.c.def].power));
-      const goF = (p===0||isRemoteSeat(p))? await askYesNo(p,"ブレイズファルコンの効果","このカードを手札に戻して、手札にあるブレイズファルコン以外のRANK0モンスターを召喚しますか？")
+      const goF = (p===0||isRemoteSeat(p))? await askEffectConfirm(p,"突風のブレイズファルコンの効果を発動してこのカードを手札に戻し、手札の『ブレイズファルコン』カード以外のRANK0のカード1枚を召喚しますか？")
         : (G.diff==="easy"? Math.random()<cpuMistakeRate("yesNoYesRate"): cpuFlipDecision(maxPwF>=2 || Math.random()<.4, "yesNoFlip"));
       if(goF && findOnField(p, winnerInst.uid)){
         fxNote(p,"falcon");
@@ -24131,7 +24167,7 @@ if(d.fx==="tiger" && wasAttacker && manaCount(p)>=1 && findOnField(p, winnerInst
 if(wasAttacker){
 const canSendL=pl.hand.some(c=>DEF[c.def].grave[0]==="mana");
 if(canSendL){
-const goL=await askYesNo(p,"キャプテン・リブレの効果","手札の【マナ・ソウル】の墓地効果を持つカード1枚を墓地へ送り、その後マナゾーンのカードをモンスターとして召喚しますか？（召喚したモンスターのRANKの数だけダメージを受けます）");
+const goL=await askEffectConfirm(p,"キャプテン・リブレの効果を発動して手札の【マナ・ソウル】の墓地効果を持つカードを墓地へ送り、その後、マナゾーンのカード1枚を召喚しますか？（召喚したモンスターのRANKの数だけダメージを受けます）",{cpuTitle:"キャプテン・リブレの効果",cpuSub:"手札の【マナ・ソウル】の墓地効果を持つカード1枚を墓地へ送り、その後マナゾーンのカードをモンスターとして召喚しますか？（召喚したモンスターのRANKの数だけダメージを受けます）"});
 if(goL &&!G.over && findOnField(p, winnerInst.uid)){
 fxNote(p,"s1-libre");
 await playFxFlash(winnerInst.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札を墓地へ送ってマナゾーンから召喚する */
@@ -24359,7 +24395,7 @@ async function destroyMonster(p, inst, ctx){
   if(destroyedByOppAttack && pl.hand.length>=2 && pl.field.some(m=>m&&!m.setDown&&DEF[m.def].fx==="valzard")){ /* 裏向きのヴァルザードは破壊無効を発動しない */
     let useVz;
     if(p===0||isRemoteSeat(p)){
-      useVz=await askYesNo(p,"ヴァルザードの効果","手札を2枚捨てることで、"+d.name+"の破壊を無効にできます（超過ダメージは受けます）。発動しますか？");
+      useVz=await askEffectConfirm(p,"氷王の竜騎士ヴァルザードの効果を発動して手札を2枚捨て、"+d.name+"の破壊を無効にしますか？（超過ダメージは受けます）");
     } else {
       /* CPU：手札2枚の損失と、守るモンスターの価値（墓地トップに置かれる
          得を差し引いたもの）を比べて発動する */
@@ -24377,7 +24413,7 @@ async function destroyMonster(p, inst, ctx){
       while(paidVz<2 && pl.hand.length && !G.over){
         let diVz=0;
         if((p===0||isRemoteSeat(p)) && pl.hand.length>1){
-          const v=await pickOwnCard(p,"ヴァルザードの効果：捨てる手札","破壊を無効にするため、墓地へ送る手札を1枚選んでください（あと"+(2-paidVz)+"枚）。送ったカードは墓地トップへ置かれます。","hand",pl.hand,{discardList:true});
+          const v=await pickOwnCard(p,"ヴァルザードの効果：捨てる手札","破壊を無効にするため、墓地へ送る手札を1枚選んでください（あと"+(2-paidVz)+"枚）。送ったカードは墓地トップへ置かれます。","hand",pl.hand);
           diVz=pl.hand.findIndex(c=>c.uid===v); if(diVz<0) diVz=0;
         } else if(p===1 && pl.hand.length>1){
           /* CPUは最も価値の低い手札を捨てる */
@@ -24465,7 +24501,7 @@ async function destroyMonster(p, inst, ctx){
          処理する（ヴァルザード等の2枚破棄と同じ仕組み） */
       const foeFon=ctx.foeInst;
       if(foeFon && abHandCount(p)>=2 && findOnField(1-p, foeFon.uid) && !oppFxImmune(1-p, foeFon)){
-        const goFon=await askYesNo(p,"潜伏のフォンダの効果","手札にある『Ａ・Ｂ』カードを2枚墓地へ送って、攻撃を行った"+DEF[foeFon.def].name+"を破壊しますか？");
+        const goFon=await askEffectConfirm(p,"Ａ・Ｂ　潜伏のフォンダの効果を発動して手札の『Ａ・Ｂ』カード2枚を墓地へ送り、攻撃を行った"+DEF[foeFon.def].name+"を破壊しますか？",{cpuTitle:"潜伏のフォンダの効果",cpuSub:"手札にある『Ａ・Ｂ』カードを2枚墓地へ送って、攻撃を行った"+DEF[foeFon.def].name+"を破壊しますか？"});
         if(goFon && abHandCount(p)>=2 && findOnField(1-p, foeFon.uid)){
           fxNote(p,"s1-fonda");
           await playFxFlash(inst.uid); /* 破壊された時の固有効果の発動フラッシュ（2回）→その後に手札のA・Bのカード2枚を墓地へ送って攻撃者を破壊する */
@@ -24737,6 +24773,7 @@ await putGraveCardToTop(p,"reverse", async doSwap=>{ await playGraveSwapFx(p, in
 if(kind==="valter"){
 /* 自分の召喚フェイズに1度だけ発動できる（使用済みフラグはターン開始時にリセットされる） */
 if(pl.valterUsed||G.turn!==p||G.phase!=="summon"||manaCount(p)<1||!destroyableFoes(p).length) return false;
+if((p===0||isRemoteSeat(p)) && !await askEffectConfirm(p,"氷獄の暗殺者ヴァルターの効果を発動してマナカードを1枚消費し、相手のカードを破壊しますか？")) return false;
 await payMana(p,1); pl.valterUsed=true;
 fxNote(p,"valter");
 let target=destroyableFoes(p)[0];
@@ -24767,6 +24804,7 @@ if(kind==="raven"||kind==="d-samurai"){
    マナ・スプレッド）は発動しない（destroyMonster の原因判定 destroyedByOppAttack で制御） */
 const actName = kind==="d-samurai"? "百鬼の蔓武者": "レイヴン";
 if(G.turn!==p||G.phase!=="summon"||!fieldList(p).length||!destroyableFoes(p).length) return false;
+if((p===0||isRemoteSeat(p)) && !await askEffectConfirm(p,DEF[inst.def].name+"の効果を発動して自分のカード1体と相手のカード1体を破壊しますか？")) return false;
 const own=fieldList(p);
 let sac=own[0];
 if((p===0||isRemoteSeat(p))&&own.length>1){
@@ -24808,6 +24846,7 @@ log("コキュートスの効果：発動したターンの終了時まで、お
 if(kind==="d-weasel"){
 /* 自分の召喚フェイズに1度だけ発動できる（使用済みフラグはターン開始時にリセットされる） */
 if(pl.weaselUsed||G.phase!=="summon"||manaCount(p)<1||!destroyableFoes(p).length) return false;
+if((p===0||isRemoteSeat(p)) && !await askEffectConfirm(p,"蔓絡みの鎌鼬の効果を発動してマナカードを1枚消費し、相手のカードを破壊しますか？")) return false;
 await payMana(p,1); pl.weaselUsed=true;
 fxNote(p,"weasel");
 let targetW=destroyableFoes(p)[0];
@@ -24968,6 +25007,7 @@ if(kind==="e-cyclops"){
    ウォーロック・ドミナスの効果使用後の攻撃不可と同じ仕組み）。
    出現の後払いコスト（召喚したカードのRANK数だけデッキ上から墓地へ送る）も従来通り払う */
 if(pl.cyclopsUsed||G.phase!=="summon"||fieldList(p).length>=3||!pl.mana.some(c=>canGenericEffectSummon(c,p))||pl.hand.length<2) return false;
+if((p===0||isRemoteSeat(p)) && !await askEffectConfirm(p,"サイクロプス・ランページの効果を発動して手札を2枚捨て、マナゾーンのカード1枚を召喚しますか？（召喚したモンスターはターン終了時まで攻撃できず、そのRANKの数だけダメージを受けます）")) return false;
 pl.cyclopsUsed=true;
 fxNote(p,"cyclops");
 await playFxFlash(inst.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札を捨ててマナゾーンから召喚する */
@@ -24975,7 +25015,7 @@ let paidCyc=0;
 while(paidCyc<2 && pl.hand.length && !G.over){
 let diC=0;
 if((p===0||isRemoteSeat(p)) && pl.hand.length>1){
-const v=await pickOwnCard(p,"サイクロプス・ランページの効果：手札を選んでください","マナゾーンから召喚するため、墓地へ捨てる手札を1枚選んでください（あと"+(2-paidCyc)+"枚）。捨てたカードは墓地トップへ置かれます。","hand",pl.hand,{discardList:true});
+const v=await pickOwnCard(p,"サイクロプス・ランページの効果：手札を選んでください","マナゾーンから召喚するため、墓地へ捨てる手札を1枚選んでください（あと"+(2-paidCyc)+"枚）。捨てたカードは墓地トップへ置かれます。","hand",pl.hand);
 diC=pl.hand.findIndex(c=>c.uid===v); if(diC<0) diC=0;
 } else if(p===1 && pl.hand.length>1){
 diC=cpuMistakePick(pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p).i;
@@ -25018,6 +25058,7 @@ if(kind==="e-warlock"){
    ミル後に破壊可能な相手がいなくなった場合でも、コストを払って効果を使用した時点で－2は付く）。
    ミルでデッキが0枚になると敗北するため、デッキが2枚以上ある時だけ発動できる */
 if(pl.warlockUsed||G.phase!=="summon"||!destroyableFoes(p).length||pl.deck.length<2) return false;
+if((p===0||isRemoteSeat(p)) && !await askEffectConfirm(p,"ウォーロック・ドミナスの効果を発動して自分は1ダメージを受け、このカードのPOWERをターン終了時まで－2して相手のカードを破壊しますか？")) return false;
 pl.warlockUsed=true;
 fxNote(p,"warlock");
 pl.tempAdd[inst.uid]=(pl.tempAdd[inst.uid]||0)-2;
@@ -25073,6 +25114,7 @@ if(kind==="s1-orca"){
    summonFxUsed[uid] で管理し、ターン開始時とターン終了時にリセットされる。
    この効果を使用したターン終了時までこのカードのPOWERを－2する */
 if(G.turn!==p||G.phase!=="summon"||pl.summonFxUsed[inst.uid]||abHandCount(p)<2||!destroyableFoes(p).length||!findOnField(p, inst.uid)) return false;
+if((p===0||isRemoteSeat(p)) && !await askEffectConfirm(p,DEF[inst.def].name+"の効果を発動して手札の『Ａ・Ｂ』カード2枚を墓地へ送り、このカードのPOWERをターン終了時まで－2して相手のカードを破壊しますか？")) return false;
 pl.summonFxUsed[inst.uid]=true;
 fxNote(p,"s1-orca");
 /* この効果を使用したターン終了時までこのカードのPOWERを－2する
@@ -25158,6 +25200,7 @@ if(kind==="s1-mantilga"){
 if(G.turn!==p||G.phase!=="summon"||!findOnField(p, inst.uid)) return false;
 const candsM=pl.hand.map((c,i)=>({c,i})).filter(x=>DEF[x.c.def].power<=2&&canGenericEffectSummon(x.c,p)); /* 召喚制限のあるカード（POWER0の創造神アニマリア等）はこの効果では召喚できない */
 if(!candsM.length) return false;
+if((p===0||isRemoteSeat(p)) && !await askEffectConfirm(p,"古樹の狩人マンティルガの効果を発動してこのカードを破壊し、手札のPOWERが2以下のカード1枚を召喚しますか？")) return false;
 let pickM=candsM[0];
 if((p===0||isRemoteSeat(p))&&candsM.length>1){
 const v=await pickOwnCard(p,"古樹の狩人マンティルガ：召喚するカード","このカードを破壊して、自分の手札にあるPOWERが２以下のカードを召喚できます。召喚するカードを選んでください。","hand",candsM.map(x=>x.c));
@@ -25256,6 +25299,12 @@ if(kind==="s2-burst"){
    置かれて【リザレクション】が処理される。その後に相手へ5ダメージを与える） */
 if(G.turn!==p||G.phase!=="summon"||inst.setDown||!findOnField(p,inst.uid)||!s2BurstOk(p,inst)) return false;
 const fxB=DEF[inst.def].fx;
+if((fxB==="s2-diabolos"||fxB==="s2-ramuh")&&(p===0||isRemoteSeat(p))){
+const burstQuestion=fxB==="s2-diabolos"
+? DEF[inst.def].name+"の効果を発動して下に重ねているカード3枚を墓地の底へ送り、相手のカード1枚をこのカードの下に重ねて、このカードのPOWERをターン終了時まで－2しますか？"
+: DEF[inst.def].name+"の効果を発動して下に重ねているカード3枚を墓地の底へ送り、相手のカード1枚のPOWERをターン終了時まで6にしますか？";
+if(!await askEffectConfirm(p,burstQuestion)) return false;
+}
 warmBeastSe(fxB,0); /* 大技SE（エコー入りSE含む）を最優先で温め直す：対象選択と前動作の暗転の間に読み込みを終え、専用演出の開始と同時に鳴らす */
 let targetB=null;
 let sirenFxShown=false; /* セイレーンの専用演出で墓地からデッキへの光の移動を見せたか（効果処理側でピンクの光の玉を重ねないため） */
@@ -25703,7 +25752,7 @@ const pl=G.players[p];
 if(!pl.hand.length) return false;
 let di=-1;
 if(p===0||isRemoteSeat(p)){
-const v=await pickOwnCard(p,title,"墓地へ送る手札のカードを1枚選んでください（捨てたカードの墓地効果も発動します）。","hand",pl.hand,{confirmSe:"select", discardList:true});
+const v=await pickOwnCard(p,title,"墓地へ送る手札のカードを1枚選んでください（捨てたカードの墓地効果も発動します）。","hand",pl.hand,{confirmSe:"select"});
 di=pl.hand.findIndex(c=>c.uid===v);
 } else {
 di=cpuMistakePick(pl.hand.map((c,i)=>({c,i})).sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p).i;
@@ -25727,7 +25776,7 @@ const targets=pl.hand.map((c,i)=>({c,i})).filter(x=>isABCard(x.c));
 if(!targets.length) return false;
 let di=-1;
 if(p===0||isRemoteSeat(p)){
-const v=await pickOwnCard(p,title,"墓地へ送る『Ａ・Ｂ』カードを1枚選んでください（捨てたカードの墓地効果も発動します）。","hand",targets.map(x=>x.c),{confirmSe:"select", discardList:true});
+const v=await pickOwnCard(p,title,"墓地へ送る『Ａ・Ｂ』カードを1枚選んでください（捨てたカードの墓地効果も発動します）。","hand",targets.map(x=>x.c),{confirmSe:"select", hint:"手札の『Ａ・Ｂ』カードをタップ→「決定」"});
 di=pl.hand.findIndex(c=>c.uid===v);
 } else {
 di=cpuMistakePick(targets.sort((a,b)=>cpuCardValue(p,a.c)-cpuCardValue(p,b.c)), "discard", p).i;
@@ -25770,7 +25819,7 @@ if(G.over) return;
 if(!m||m.setDown||!findOnField(p, m.uid)) continue; /* 裏向きのカードは固有効果を発動できない */
 const fx=DEF[m.def].fx;
 if(fx==="s1-chaka" && abHandCount(p)>=1){
-const goCh=await askYesNo(p,"狂乱のチャカの効果","戦闘フェイズ開始時：手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、狂乱のチャカのPOWERを自分のターン終了時まで＋2できます。発動しますか？");
+const goCh=await askEffectConfirm(p,"Ａ・Ｂ　狂乱のチャカの効果を発動して手札の『Ａ・Ｂ』カード1枚を墓地へ送り、このカードのPOWERを自分のターン終了時まで＋2しますか？",{cpuTitle:"狂乱のチャカの効果",cpuSub:"戦闘フェイズ開始時：手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、狂乱のチャカのPOWERを自分のターン終了時まで＋2できます。発動しますか？"});
 if(goCh && abHandCount(p)>=1 && !G.over){
 fxNote(p,"s1-chaka");
 await playFxFlash(m.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札のA・Bのカードを墓地へ送ってPOWER＋2する */
@@ -25783,7 +25832,7 @@ render(); addPowerFloat(m.uid, 2); playBuffShake(m.uid); /* POWERアップ発動
 }
 }
 if(fx==="s1-kenny" && abHandCount(p)>=1){
-const goKe=await askYesNo(p,"篤実のケニーの効果","戦闘フェイズ開始時：手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、自分のモンスター全てのPOWERを自分のターン終了時まで＋1し、相手のターンに全ての相手カードのPOWERを相手のターン終了時まで－1できます。発動しますか？");
+const goKe=await askEffectConfirm(p,"Ａ・Ｂ　篤実のケニーの効果を発動して手札の『Ａ・Ｂ』カード1枚を墓地へ送り、自分のカード全てのPOWERを自分のターン終了時まで＋1し、相手のターンには相手のカード全てのPOWERを相手のターン終了時まで－1しますか？",{cpuTitle:"篤実のケニーの効果",cpuSub:"戦闘フェイズ開始時：手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、自分のモンスター全てのPOWERを自分のターン終了時まで＋1し、相手のターンに全ての相手カードのPOWERを相手のターン終了時まで－1できます。発動しますか？"});
 if(goKe && abHandCount(p)>=1 && !G.over){
 fxNote(p,"s1-kenny");
 await playFxFlash(m.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札のA・Bのカードを墓地へ送って適用する */
@@ -25801,7 +25850,7 @@ for(const m of [...op.field]){
 if(G.over) return;
 if(!m||m.setDown||!findOnField(1-p, m.uid)) continue; /* 裏向きのカードは固有効果を発動できない */
 if(DEF[m.def].fx==="s1-noje" && abHandCount(1-p)>=1){
-const goNo=await askYesNo(1-p,"疾風のノジェの効果","相手の戦闘フェイズ開始時：手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、疾風のノジェのPOWERを相手のターン終了時まで＋2し、ターン終了時までデコイ効果（相手はこのカードしか攻撃できない）を得られます。発動しますか？");
+const goNo=await askEffectConfirm(1-p,"Ａ・Ｂ　疾風のノジェの効果を発動して手札の『Ａ・Ｂ』カード1枚を墓地へ送り、このカードのPOWERを相手のターン終了時まで＋2して、ターン終了時まで相手はこのカードしか攻撃できないようにしますか？",{cpuTitle:"疾風のノジェの効果",cpuSub:"相手の戦闘フェイズ開始時：手札にある『Ａ・Ｂ』カードを1枚墓地へ送ることで、疾風のノジェのPOWERを相手のターン終了時まで＋2し、ターン終了時までデコイ効果（相手はこのカードしか攻撃できない）を得られます。発動しますか？"});
 if(goNo && abHandCount(1-p)>=1 && !G.over){
 fxNote(1-p,"s1-noje");
 await playFxFlash(m.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札のA・Bのカードを墓地へ送ってPOWER＋2する */
@@ -25961,13 +26010,15 @@ const gardners=[...pl.field].filter(m=>m&&!m.setDown&&DEF[m.def].fx==="gardner")
 for(const m of gardners){
 if(G.over) break;
 if(m.setDown||!findOnField(p, m.uid)) continue; /* 先行する処理で裏向きになった場合も発動しない */
+let goGardner=true;
+if(pl.hand.length&&(p===0||isRemoteSeat(p))) goGardner=await askEffectConfirm(p,"リフレクト・ガードナーの効果を発動して手札を1枚捨て、このカードの破壊を回避しますか？");
 fxNote(p,"gardnerUpkeep");
 await playFxFlash(m.uid); /* 固有効果の発動フラッシュ（2回）→その後に手札を捨てるか破壊されるかを処理する */
 let paidG=false;
-if(pl.hand.length){
+if(goGardner&&pl.hand.length){
 let diG=-1;
 if(p===0||isRemoteSeat(p)){
-const v=await pickOwnCard(p,"リフレクト・ガードナーの効果：手札を捨てる","ターン終了時：手札を1枚捨てなければ、リフレクト・ガードナーは破壊されます。捨てる手札のカードを1枚選んでください（捨てたカードの墓地効果も発動します）。","hand",pl.hand,{cancelLabel:"捨てない（破壊される）", discardList:true});
+const v=await pickOwnCard(p,"リフレクト・ガードナーの効果：手札を捨てる","ターン終了時：手札を1枚捨てなければ、リフレクト・ガードナーは破壊されます。捨てる手札のカードを1枚選んでください（捨てたカードの墓地効果も発動します）。","hand",pl.hand,{cancelLabel:"捨てない（破壊される）"});
 diG=pl.hand.findIndex(c=>c.uid===v);
 } else {
 /* CPUは最も価値の低い手札を候補に、捨てるコストと残す利益を比べて判断する */
@@ -27956,7 +28007,7 @@ if(mode){
 /* チュートリアル中（コスト選択＝手順28など）も、選択操作そのもの以外のカードタップは
    詳細閲覧として扱う。コスト／対象の選択タップ自体は、この後の従来処理へ進める */
 if(tutor){
-const isModeTap=((mode.type==="cost"||mode.type==="manaPay")&&(+ds.side===0)&&(act==="field"||act==="mana"))||(mode.type==="target"&&act==="field"&&(+ds.side===mode.foeSide))||(mode.type==="summonSlot"&&act==="field"&&(+ds.side===mode.side))||(mode.type==="ownTarget"); /* チュートリアル手順8のコボルド効果（手札から捨てる名称リストの選択）も選択操作として扱う */
+const isModeTap=((mode.type==="cost"||mode.type==="manaPay")&&(+ds.side===0)&&(act==="field"||act==="mana"))||(mode.type==="target"&&act==="field"&&(+ds.side===mode.foeSide))||(mode.type==="summonSlot"&&act==="field"&&(+ds.side===mode.side))||(mode.type==="ownTarget"); /* チュートリアル手順8のコボルド効果（手札を直接タップする選択）も選択操作として扱う */
 if(!isModeTap){ tutorOpenDetailForTap(act, ds); return; }
 }
 if(mode.type==="summonSlot"){
@@ -28615,16 +28666,15 @@ else document.querySelectorAll('#meSub .slot[data-act="mana"]').forEach(s=>{ if(
 }
 }
 else if(st==="koboldFx"){
-/* コボルドの効果の選択（手札から捨てる場面のため名称リスト）：リストの
-   コアラキッドの選択肢を明滅させる。リストが出ていない間は対象の
-   手札カードを明滅させる */
-const koalaName=DEF["a-koala"]? DEF["a-koala"].name: "";
+/* コボルドの効果：発動確認では「はい」、続く手札の直接選択では
+   コアラキッド、その詳細を開いたら「決定」を明滅させる */
 let blinked=false;
-document.querySelectorAll("#pmBtns button").forEach(b=>{ if(koalaName && b.textContent.indexOf(koalaName)>=0){ add(b); blinked=true; } });
-if(!blinked){
+document.querySelectorAll("#pmBtns button").forEach(b=>{ if(b.textContent==="はい"){ add(b); blinked=true; } });
 const ki=G.players[0].hand.findIndex(c=>c.def==="a-koala");
-if(ki>=0) add(document.querySelector('#handbar .handcard[data-idx="'+ki+'"]'));
+if(!blinked && detailState && detailState.kind==="hand" && ki>=0 && G.players[0].hand[ki].uid===detailState.uid){
+document.querySelectorAll("#detailPanel [data-dbtn]").forEach(b=>{ if(b.textContent.indexOf("決定")>=0){ add(b); blinked=true; } });
 }
+if(!blinked && ki>=0) add(document.querySelector('#handbar .handcard[data-idx="'+ki+'"]'));
 }
 else if(st==="attack"){
 if(armedAtk){
@@ -28782,13 +28832,12 @@ render();
    墓地効果の欄を強調する（renderDetail の graveHl）。
    opts.confirmSe は「決定」を押した時の音（従来は選択音だった場面だけ
    "select" を渡す。省略時は決定音）。
-   ただし手札から捨てる（墓地へ送る）場面だけは前の仕様に戻し、
-   opts.discardList を渡して名称リスト（askChoice）で選ばせる：選択肢は
-   カード名（RANK／POWER）と墓地効果を並べ、タップした時点で確定する
-   （カード詳細は挟まない）。取りやめは opts.cancelLabel の選択肢を
-   リストの末尾に出し、押すと -1 を返す。opts.count を渡すと選択
-   ウィンドウ内に送付枚数カウンターを表示する（刺客のヨネロスの反復選択）。
-   オンライン対戦のゲスト席でも、ブリッジ側が同じ名称リストをゲストへ送る。
+   効果で手札から捨てる（墓地へ送る）場面も、発動確認の後に手札を
+   直接タップして詳細から「決定」する同じ形にする。手札上限の破棄だけは
+   効果ではないため、opts.discardList を渡して名称リスト（askChoice）で
+   選ばせる：選択肢はカード名（RANK／POWER）と墓地効果を並べ、
+   タップした時点で確定する（カード詳細は挟まない）。
+   オンライン対戦のゲスト席でも、ブリッジ側が同じ形で選ばせる。
    墓地のカードを選ぶ場面は従来通り名称リストのままにするため、ここでは
    扱わない。マナゾーンのカードを選ぶ場面も従来通り。
    戻り値は選ばれた自分のカードの uid、取りやめ時は -1。
@@ -28797,7 +28846,7 @@ render();
    （discardList の場面は名称リストのままゲストへ送る）。
    CPU席で呼ばれた場合の保険として、先頭の対象を返す（通常は呼び出し側が
    CPUの対象を自動で決めるため、ここには来ない） */
-/* 手札から捨てる場面の名称リストの選択肢（カード名（RANK／POWER）＋墓地効果。
+/* 手札上限で捨てる場面の名称リストの選択肢（カード名（RANK／POWER）＋墓地効果。
    取りやめできる場面は末尾にその文言の選択肢を付ける）。オンラインの
    ブリッジ側でも同じ選択肢を組み立ててゲストへ送るため共通化する */
 function discardListOptions(targets, opts){
@@ -28810,7 +28859,7 @@ opts=opts||{};
 targets=(targets||[]).filter(Boolean);
 if(!targets.length) return Promise.resolve(-1);
 if(opts.discardList && zone==="hand"){
-/* 手札から捨てる場面は前の仕様：名称リストをタップした時点で確定する
+/* 手札上限の破棄は名称リストをタップした時点で確定する
    （カード詳細は挟まない）。ゲスト席（p===1）はブリッジ側ラップが
    同じリストをゲストへ送るため、ここに来るのはプレイヤー席とCPUの保険
    （askChoice の side!==0 は先頭の選択肢を返す）だけ */
@@ -30881,7 +30930,7 @@ var __pickOwnCard=pickOwnCard;
 pickOwnCard=async function(p, title, sub, zone, targets, opts){
   opts=opts||{};
   if(p===1 && NET.hosting && NET.battle && opts.discardList && zone==="hand"){
-    /* ゲストの手札から捨てる選択：前の仕様の名称リストのままゲストへ送る
+    /* ゲストの手札上限の破棄：名称リストのままゲストへ送る
        （askChoice のラップが kind:"choice" として転送し、送付枚数
        カウンターもそのまま表示される）。時間切れ時は、取りやめできる
        効果は取りやめ、そうでなければ先頭の対象を返す */
@@ -30937,7 +30986,7 @@ askYesNo=function(side, title, sub){
 };
 var __askBattleFx=askBattleFx;
 askBattleFx=function(side, title, sub, role, before, after, opts){
-  if(side===1 && NET.hosting && NET.battle) return askYesNo(1, title, sub);
+  if(side===1 && NET.hosting && NET.battle) return (opts&&opts.confirmQuestion)? askEffectConfirm(1, opts.confirmQuestion): askYesNo(1, title, sub);
   return __askBattleFx(side, title, sub, role, before, after, opts);
 };
 var __payMana=payMana;
