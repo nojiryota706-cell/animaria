@@ -278,19 +278,34 @@ color:#6376a5; letter-spacing:.04em; text-indent:.04em; line-height:1.4; padding
    スロット全体ではなく img.art（イラスト）だけに filter をかける ---- */
 .slot img.art{transition:filter .25s ease;}
 /* ---- 盤面のカード／マスを選択する場面の暗転 ----
-   召喚するマスの選択・召喚コストの選択・マナコストの選択・攻撃対象や
-   効果対象の選択では、選択肢のカード／マス以外（両者のフィールド・
-   マナ・墓地・デッキと手札）の明度を少し下げて、選択肢を引き立てる。
-   暗くなるのはイラストと空き枠の表記だけで、名称・RANK・POWER等の
-   文字情報は暗くしない（明暗ルールの統一に従う）。選択済みカードの
-   picked（明度.5）や攻撃済みの art-dim（明度.46）の方が暗いため、
-   それらと重なった場合はそちらの明度が優先されるよう、この定義は
-   それらより前に置く */
-.slot.choice-dim img.art{filter:brightness(.58) saturate(.72);}
+   手札・フィールドゾーン・マナゾーンのカードや召喚するマスを直接選ぶ
+   場面では、選択できるカード／マスと案内バーだけを元の明るさに残し、
+   盤面背景・上下のバー・選択肢以外のカード／マス／手札は、名称や
+   RANK・POWER等の文字情報も含めて明度を下げる。カード詳細・解説・
+   効果確認などの別ウィンドウは #game の外にあるため暗くならない。
+   選択済みカードの picked（明度.5）と、召喚マス内のモンスター
+   イラストを白い明滅の下で暗くする既存表示はそのまま維持する */
+#game.choice-scene{border-color:rgba(43,61,104,.55); background:linear-gradient(180deg,#040812,#060b18 32%,#081126);}
+#game.choice-scene .board{border-color:rgba(43,61,104,.55);}
+#game.choice-scene .board.turn-active{animation:none; box-shadow:0 0 0 2px rgba(255,217,77,.28), 0 0 10px 1px rgba(255,205,50,.16);}
+#game.choice-scene .board::before,#game.choice-scene #fieldArea::before{filter:brightness(.58) saturate(.72);}
+#game.choice-scene .board::after{filter:brightness(.72) saturate(.8);}
+#game.choice-scene .topbar,#game.choice-scene .side-label,#game.choice-scene .actionbar>*,#game.choice-scene .hand-empty{filter:brightness(.58) saturate(.72);}
+#game.choice-scene .zonerow.reverse-zone{animation:none; background:rgba(168,85,247,.12); box-shadow:inset 0 0 0 2px rgba(216,180,254,.38), 0 0 10px rgba(168,85,247,.22);}
+.slot.choice-dim,.handcard.choice-dim{filter:brightness(.58) saturate(.72);}
 .slot.choice-dim{border-color:rgba(51,71,122,.55);}
-.slot.choice-dim .zone-empty,.slot.choice-dim .zlabel{opacity:.45;}
-.handcard.choice-dim img.hart{filter:brightness(.58) saturate(.72);}
+/* スロット／手札全体へ掛けた暗転とイラスト単体の暗転が二重にならないようにする */
+#game.choice-scene .slot.choice-dim img.art,#game.choice-scene .handcard.choice-dim img.hart{filter:none;}
 .cpu-hand img.choice-dim{filter:brightness(.58) saturate(.72);}
+/* 対象にできるカードは、攻撃済み等の理由でイラストだけ暗くなっていても元の明るさへ戻す */
+#game.choice-scene .slot.targetable img.art,#game.choice-scene .handcard.targetable img.hart{filter:none;}
+#game.choice-scene #modeBar{filter:none;}
+#game .topbar,#game .side-label,#game .actionbar>*,#game .slot,#game .handcard,#game .hand-empty{transition:filter .25s ease;}
+#game .board::before,#fieldArea::before{transition:opacity 1.5s ease, filter .25s ease;}
+#game .board::after{transition:filter .25s ease;}
+@media (prefers-reduced-motion: reduce){
+#game .topbar,#game .side-label,#game .actionbar>*,#game .slot,#game .handcard,#game .hand-empty,#game .board::after{transition:none;}
+#game .board::before,#fieldArea::before{transition:none;}}
 /* ---- 召喚獣の演出全般の負荷対策 ----
    フェニックスの螺旋の炎で実機（スマホ）がページごと落ちたため、
    ディアボロスのブラックホールで先行した対策を全召喚獣へ横展開した。
@@ -3736,7 +3751,7 @@ animation:manaWordBlink 2.8s ease-in-out infinite;}
 @media (prefers-reduced-motion: reduce){#artZoom img{animation:none;}}
 /* ---- 対戦結果モーダル ---- */
 #resultModal{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:81; background:rgba(4,7,16,.88); display:none; align-items:center; justify-content:center; padding:16px;}
-#resultModal.on{display:flex;}
+#resultModal.on{display:flex; animation:sceneFadeIn .25s ease both;}
 .rm-panel{position:relative; width:min(420px,94vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 32px); overflow-y:auto; background:var(--panel); border:2px solid var(--gold); border-radius:16px; padding:22px 18px 18px; text-align:center; box-shadow:0 18px 54px rgba(0,0,0,.7); animation:pmIn .22s ease;}
 /* 勝敗画面の左上に小さく出す未開封パックのストック数（この画面以外では表示しない） */
 .rm-pack-stock{position:absolute; top:10px; left:12px; font-size:11.5px; line-height:1.4; color:var(--sub); letter-spacing:.04em;}
@@ -3942,9 +3957,23 @@ color:var(--ink); padding:9px 16px; border-radius:999px; font-size:13px; z-index
    暗転中は全カードからランダムに選んだ1枚のイラストをモノクロ＋外周フェードで
    中央に浮かべ、左上にそのカード名、右下に「Now Loading…」を表示する
    （選出と表示の切り替えは pickStartLoadingArt／clearStartLoadingArt） */
-#startFade{position:fixed; inset:0; z-index:95; background:#000; opacity:0; pointer-events:none; transition:opacity 1.9s ease-in-out; overflow:hidden;}
+#startFade{position:fixed; inset:0; z-index:99; background:#000; opacity:0; pointer-events:none; transition:opacity 1.9s ease-in-out; overflow:hidden;}
 #startFade.on{opacity:1;}
 #startFade.blocking{pointer-events:auto;}
+/* ---- 場面転換の短い黒フェード ----
+   勝敗画面からタイトル／再戦／パック開封へ移る時や、タイトルと主要画面、
+   オンライン画面、対戦画面の切り替えで使う。表示切替は暗転し切った
+   時点で行い、遷移中は二重タップを受け付けない。対戦開始のNow Loading
+   （#startFade）はこの上に重なるため、読み込み待ちでも隠れない */
+#sceneFade{position:fixed; inset:0; z-index:98; background:#000; opacity:0; pointer-events:none; transition:opacity .17s ease;}
+#sceneFade.on{opacity:1;}
+#sceneFade.blocking{pointer-events:auto;}
+@keyframes sceneFadeIn{from{opacity:0;}to{opacity:1;}}
+.scene-fade-in{animation:sceneFadeIn .25s ease both;}
+.no-anim #resultModal.on,.no-anim #showdown.on,.no-anim .scene-fade-in,.no-anim .pk-stack{animation:none;}
+@media (prefers-reduced-motion: reduce){
+#sceneFade{transition:none;}
+#resultModal.on,#showdown.on,.scene-fade-in,.pk-stack{animation:none;}}
 #startFadeArt{position:absolute; left:50%; top:50%; width:min(96vw, calc(94dvh * .75)); aspect-ratio:3/4; object-fit:cover;
 transform:translate(-50%,-50%) scale(1.015); filter:grayscale(1) contrast(1.06) brightness(.94); opacity:0; transition:opacity .9s ease;
 -webkit-mask-image:radial-gradient(ellipse 62% 62% at 50% 50%, #000 60%, transparent 82%);
@@ -3953,8 +3982,9 @@ mask-image:radial-gradient(ellipse 62% 62% at 50% 50%, #000 60%, transparent 82%
 #startFade.loading #startFadeArt.ready{opacity:.92;}
 @keyframes startFadeArtZoom{from{transform:translate(-50%,-50%) scale(1.015);}to{transform:translate(-50%,-50%) scale(1.085);}}
 #startFadeName{position:absolute; left:max(22px, calc(env(safe-area-inset-left, 0px) + 16px)); top:calc(var(--screen-top-inset) + 2px);
-max-width:min(80vw, 560px); font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif; font-weight:600;
-font-size:clamp(21px, 5.6vw, 34px); line-height:1.35; letter-spacing:.14em; color:#f3ead2;
+max-width:calc(100vw - max(22px, calc(env(safe-area-inset-left, 0px) + 16px)) - max(22px, calc(env(safe-area-inset-right, 0px) + 16px)));
+white-space:nowrap; font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif; font-weight:600;
+font-size:clamp(17px, 5.6vw, 34px); line-height:1.35; letter-spacing:.14em; color:#f3ead2;
 text-shadow:0 2px 14px rgba(0,0,0,.92), 0 0 3px rgba(0,0,0,.92); opacity:0; transition:opacity .8s ease .15s;}
 #startFadeName::after{content:""; display:block; width:58px; height:1px; margin-top:10px;
 background:linear-gradient(90deg, rgba(217,180,91,.95), rgba(217,180,91,0));}
@@ -3997,6 +4027,12 @@ text-shadow:0 2px 12px rgba(0,0,0,.92), 0 0 3px rgba(0,0,0,.92); opacity:0; tran
 .fly-card{position:fixed; z-index:70; pointer-events:none; border-radius:7px; overflow:hidden; border:1.5px solid var(--gold);
 box-shadow:0 10px 28px rgba(0,0,0,.65), 0 0 0 1px rgba(0,0,0,.4); will-change:transform,opacity;}
 .fly-card img{width:100%; height:100%; object-fit:cover; object-position:center; display:block;}
+/* その対戦で使われるカードイラスト全て（両デッキ分＋カード裏面＋盤面背景）を
+   対戦中ずっとデコード済みのまま温めておく非表示の保持用コンテナ
+   （loadBattleArt／warmNextArt が中身を差し替える）。画面には出さず、
+   タップも受けない */
+#artWarm{position:fixed; left:0; bottom:0; width:1px; height:1px; overflow:hidden; opacity:0; pointer-events:none; z-index:-1;}
+#artWarm img{width:72px; height:96px; display:block;}
 .fly-card.back{border-color:#41588f;}
 /* 墓地の底へカードが送られる間だけ、墓地スロットの表示を固定レイヤーへ複製し、
    飛来したカードが墓地トップのカードイラストの下へ滑り込むように見せる
@@ -4041,7 +4077,7 @@ box-shadow:0 10px 28px rgba(0,0,0,.65), 0 0 0 1px rgba(0,0,0,.4);}
 .no-anim .slot.pulse{animation:none;}
 /* ---- showdown (先行・後行決定) ---- */
 #showdown{position:fixed; inset:var(--screen-top-inset) 0 var(--window-bottom-inset); z-index:65; background:rgba(4,7,16,.88); display:none; align-items:center; justify-content:center; padding:16px;}
-#showdown.on{display:flex;}
+#showdown.on{display:flex; animation:sceneFadeIn .25s ease both;}
 .sd-box{width:min(430px,94vw); max-height:calc(100dvh - var(--screen-top-inset) - var(--window-bottom-inset) - 32px); overflow-y:auto; text-align:center;}
 .sd-title{font-family:"Cinzel",serif; letter-spacing:.24em; text-indent:.24em; color:var(--gold2); font-size:15px; font-weight:800; margin-bottom:18px;}
 .sd-arena{display:flex; align-items:flex-start; justify-content:center; gap:10px;}
@@ -4199,7 +4235,7 @@ body.in-battle{overflow:hidden; height:100dvh; min-height:100dvh; overscroll-beh
 #game .board{overflow:hidden; isolation:isolate; background:transparent;}
 #game .board::before{content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
 background-repeat:no-repeat; background-size:cover; background-position:center center; border-radius:inherit;
-opacity:1; transition:opacity 1.5s ease;} /* opacity の遷移は創造神アニマリア召喚時の背景クロスフェード用（下記の godbg ルールと対になる） */
+opacity:1; transition:opacity 1.5s ease, filter .25s ease;} /* opacity の遷移は創造神アニマリア召喚時の背景クロスフェード用、filter は直接選択場面の盤面暗転用 */
 #game .board[data-bg="A"]::before{background-image:url("assets/board-a.jpg");}
 #game .board[data-bg="B"]::before{background-image:url("assets/board-b.jpg");}
 #game .board[data-bg="C"]::before{background-image:url("assets/board-c.jpg");}
@@ -4224,7 +4260,7 @@ opacity:1; transition:opacity 1.5s ease;} /* opacity の遷移は創造神アニ
 #fieldArea{position:relative; flex:none; display:flex; flex-direction:column; gap:3px;}
 #fieldArea::before{content:""; position:absolute; inset:0; z-index:0; pointer-events:none; border-radius:14px;
 background-image:url("assets/img/img-7ae05e.jpg"); background-repeat:no-repeat; background-size:cover; background-position:center center;
-opacity:0; transition:opacity 1.5s ease;}
+opacity:0; transition:opacity 1.5s ease, filter .25s ease;}
 #fieldArea.godbg::before{opacity:1;}
 #fieldArea.godbg .board::before{opacity:0;}
 .no-anim #fieldArea::before,.no-anim #game .board::before{transition:none;}
@@ -4322,7 +4358,7 @@ background:linear-gradient(180deg, rgba(8,13,26,.50), rgba(8,13,26,.60));}
 .no-anim .pk-star{display:none;}
 @keyframes pkMouthPulse{0%,100%{filter:brightness(1);}50%{filter:brightness(1.7);}}
 .pk-hint{font-size:13px; color:var(--sub); line-height:1.7; margin:14px 0 6px; min-height:1.6em;}
-.pk-stack{position:relative; width:172px; height:238px; margin-top:8px;}
+.pk-stack{position:relative; width:172px; height:238px; margin-top:8px; animation:sceneFadeIn .25s ease both;}
 .pk-card{position:absolute; inset:0; width:172px; height:238px; cursor:pointer; perspective:700px;}
 .pk-inner{position:relative; width:100%; height:100%; transform-style:preserve-3d; transition:transform .55s ease;}
 .pk-card.flipping .pk-inner{transform:rotateY(180deg);}
@@ -4715,6 +4751,7 @@ background:linear-gradient(180deg, rgba(8,13,26,.50), rgba(8,13,26,.60));}
 <div id="resultModal" role="dialog" aria-modal="true" aria-label="対戦結果"><div class="rm-panel" id="resultPanel"></div></div>
 <div id="turnBanner" aria-hidden="true"><div class="tb-text" id="turnBannerText">Turn 1</div></div>
 <div id="screenFlash" aria-hidden="true"></div>
+<div id="sceneFade" aria-hidden="true"></div>
 <div id="startFade" aria-hidden="true"><img id="startFadeArt" alt=""><div id="startFadeName"></div><span id="startFadeMsg">Now Loading…</span></div>
 <audio id="battleStartSe" src="assets/audio/battle-start.mp3" preload="auto"></audio>
 <div class="toast" id="toast"></div>
@@ -5235,6 +5272,89 @@ const ramuhCurrentSeCycle = {}; // uid -> ラムウ大技の電流SEを最後に
 let kongAloneState = {0:false, 1:false}; // side -> その側のフィールドゾーンにヴァルカンコング単体でいる状態か（「単体になった瞬間」の波動を一度だけ出すための遷移検出）
 let tutor = null; // {step}
 const $ = s=>document.querySelector(s);
+
+/* ============ 場面転換フェード ============
+   sceneFadeTransition(change) は画面を短く黒へ暗転させ、暗転し切った
+   時点で change（表示切替）を実行してから明転する。change が Promise を
+   返す場合は完了まで暗転を保つ（再戦・チュートリアル開始で新しい盤面が
+   表示されるまで待つ用途）。暗転中に別の遷移が要求された場合は、同じ
+   暗転の中で順に実行してから明転するため、二重に暗転したり途中の画面が
+   一瞬見えたりしない。明転中に要求された場合は、その場から再び暗転する。
+   演出オフ／モーション軽減時は即時切り替えにする */
+let sceneFadeState=null;
+function sceneFadeInstant(){
+return (typeof SET!=="undefined"&&SET.anim==="off")
+||(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+function sceneFadeDurations(){
+return (typeof SET!=="undefined"&&SET.anim==="fast")? {out:110, into:150}: {out:170, into:230};
+}
+async function sceneFadeProcessQueue(){
+const state=sceneFadeState, ov=$("#sceneFade");
+if(!state||!ov) return;
+state.phase="hold"; state.timer=null;
+while(state.queue.length){
+const item=state.queue.shift();
+await item.run();
+item.resolve();
+if(sceneFadeState!==state) return;
+}
+if(sceneFadeState!==state) return;
+const dur=sceneFadeDurations();
+state.phase="in";
+ov.style.transitionDuration=dur.into+"ms";
+ov.classList.remove("on");
+state.timer=setTimeout(()=>{
+if(sceneFadeState!==state) return;
+sceneFadeState=null;
+ov.classList.remove("blocking");
+ov.style.transitionDuration="";
+}, dur.into);
+}
+function sceneFadeTransition(change){
+const run=async()=>{ try{ await change(); }catch(e){ console.error(e); } };
+const ov=$("#sceneFade");
+if(!ov||sceneFadeInstant()){
+if(sceneFadeState) return new Promise(resolve=>{ sceneFadeState.queue.push({run, resolve}); });
+return run();
+}
+return new Promise(resolve=>{
+const item={run, resolve};
+const dur=sceneFadeDurations();
+if(!sceneFadeState){
+sceneFadeState={phase:"out", queue:[item], timer:null};
+ov.classList.add("blocking");
+ov.style.transitionDuration=dur.out+"ms";
+void ov.offsetWidth; /* 遷移を効かせてから暗転を始める */
+ov.classList.add("on");
+sceneFadeState.timer=setTimeout(sceneFadeProcessQueue, dur.out);
+} else {
+sceneFadeState.queue.push(item);
+if(sceneFadeState.phase==="in"){
+clearTimeout(sceneFadeState.timer);
+sceneFadeState.phase="out";
+ov.classList.add("blocking");
+ov.style.transitionDuration=dur.out+"ms";
+ov.classList.add("on");
+sceneFadeState.timer=setTimeout(sceneFadeProcessQueue, dur.out);
+}
+}
+});
+}
+window.sceneFadeTransition=sceneFadeTransition;
+/* 再戦・チュートリアル開始：暗転の中で対戦を開始し、新しい盤面が
+   表示された時点で明転する。素材読み込みが長引いた場合は、従来通り
+   waitBattleAssetsReady が #startFade のNow Loading画面をこの上に重ねる */
+async function startGameWithSceneFade(isTutorial){
+await sceneFadeTransition(async()=>{
+const shown=new Promise(r=>{ battleScreenShownResolve=r; });
+const started=startGame(isTutorial);
+started.catch(e=>console.error(e));
+await Promise.race([shown, started]);
+if(battleScreenShownResolve) battleScreenShownResolve=null;
+});
+}
+window.startGameWithSceneFade=startGameWithSceneFade;
 
 function mkInst(defId){ return {uid:uidSeq++, def:defId};}
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=a[i];a[i]=a[j];a[j]=t;} return a;}
@@ -10184,7 +10304,9 @@ return slotHTML('<img class="art" src="assets/img/img-27086c.jpg" alt="デッキ
 function render(){
 if(!G) return;
 checkLateBgm(); /* 終盤BGM判定：デッキ枚数の変化は再描画を伴うため、ここで毎回判定する */
+if(typeof warmNextArt==="function") warmNextArt(); /* 対戦用イラスト全件を常時温める（中身が変わった時だけDOMを触る） */
 if(G.turn!==0||G.phase!=="battle") armedAtk=null;
+const gameElForChoice=$("#game"); if(gameElForChoice) gameElForChoice.classList.toggle("choice-scene", boardChoiceActive()); /* 直接選択場面では候補と別ウィンドウ以外を暗くする */
 document.body.classList.toggle("no-anim", SET.anim==="off");
 $("#cpuDeckName").textContent="（"+DECKS[G.players[1].deckKey].name+"）";
 $("#meDeckName").textContent="（"+DECKS[G.players[0].deckKey].name+"）";
@@ -10462,6 +10584,7 @@ return true;
 return false;
 }
 function syncModeBar(){
+const gameElForChoice=$("#game"); if(gameElForChoice) gameElForChoice.classList.toggle("choice-scene", boardChoiceActive());
 const bar=$("#modeBar"); if(!bar) return;
 bar.classList.toggle("burst-bright", !!(beastBurstDim && beastBurstDim.fx==="s2-phoenix" && mode && (mode.type==="manaPay"||mode.type==="summonSlot"))); /* フェニックスの大技の暗転中に【リザレクション】のマナコスト選択・続く召喚するマスの選択へ入った時は、案内バーの明度を落とさない */
 /* 解説ウィンドウ（通知）は原則として相手のマナゾーンとフィールドゾーンの中間に出し、案内バーが相手側に出る場面ではぶつからないよう上へ寄せる（召喚する場所の選択では縮小もする。相手フィールドゾーンのカードを選ぶ場面では、解説ウィンドウも案内バーも全て相手マナゾーン上に出す。positionNoticePanel。cost-openクラスは互換のため保持） */
@@ -10920,8 +11043,8 @@ $("#resultModal").classList.add("on");
 /* 結果画面BGM：結果画面が表示されるこのタイミングで、勝利時は勝利BGM・敗北時は敗北BGMを
    ループせず1回だけ再生する。引き分けの結果画面ではBGMは鳴らさない */
 if(w===0) playResultBgm("win"); else if(w===1) playResultBgm("lose");
-$("#btnRematch").onclick=()=>{ playSe("decide"); hideResult(); rematchCpuKey=lastCpuKey; startGame(false); }; /* 自分のデッキはそのまま、直前のCPUデッキと再戦。未開封パックはストックに残る */
-$("#btnBackSetup").onclick=()=>{ const pkPending=(typeof window.packStockCount==="function")&&window.packStockCount()>0; if(!pkPending) playSe("decide"); hideResult(); $("#graveview").style.display="none"; $("#game").style.display="none"; $("#setup").style.display="block"; startTitleBgm(); if(typeof window.openStockedPacks==="function") window.openStockedPacks(); if(typeof window.checkUnlockNotices==="function") window.checkUnlockNotices(); }; /* タイトルへ戻ると同時に、ストックしたパックを連続で開封する。未開封パックがあり開封へ進む時は、パック開封で決定音を鳴らさないため決定音を省く。解放お知らせは、パック開封へ進んだ場合は開封画面が閉じた時（closePack）に判定される */
+$("#btnRematch").onclick=()=>{ playSe("decide"); rematchCpuKey=lastCpuKey; startGameWithSceneFade(false); }; /* 自分のデッキはそのまま、直前のCPUデッキと再戦。結果画面から短く暗転し、新しい盤面が表示されたら明転する。未開封パックはストックに残る */
+$("#btnBackSetup").onclick=()=>{ const pkPending=(typeof window.packStockCount==="function")&&window.packStockCount()>0; if(!pkPending) playSe("decide"); sceneFadeTransition(()=>{ hideResult(); $("#graveview").style.display="none"; $("#game").style.display="none"; $("#setup").style.display="block"; startTitleBgm(); const opened=(typeof window.openStockedPacks==="function")&&window.openStockedPacks(); if(!opened&&typeof window.checkUnlockNotices==="function") window.checkUnlockNotices(); }); }; /* 結果画面から短く暗転してタイトルへ戻り、ストックしたパックがあれば同じ暗転の中で続けて開封画面へ移る。未開封パックがあり開封へ進む時は、パック開封で決定音を鳴らさないため決定音を省く。解放お知らせは、パック開封へ進んだ場合は開封画面が閉じた時（closePack）に判定される */
 }
 function hideResult(){ stopResultBgmNow(); /* 結果画面を離れるので、再生中の結果画面BGMは止める（タイトルBGM等の従来動作は呼び出し側のまま） */ resultWinner=null; const m=$("#resultModal"); if(m) m.classList.remove("on"); }
 $("#detailModal").addEventListener("click", e=>{ if(e.target.id==="detailModal" && !(detailState&&detailState.closeBtn)) closeDetail(); }); /* closeBtn の詳細はイラスト下の「閉じる」ボタンからのみ閉じる */
@@ -19993,16 +20116,22 @@ el.className="fly-card"+(opts.back?" back":"")+(opts.under?" under-grave":"")+(o
 const w=Math.max(fromRect.width,34), h=w*1.4;
 el.style.left=fromRect.left+"px"; el.style.top=fromRect.top+"px"; el.style.width=fromRect.width+"px"; el.style.height=fromRect.height+"px";
 el.innerHTML='<img src="'+src+'" alt="">';
+el.style.visibility="hidden"; /* イラストが表示できる状態になるまで、空欄の枠だけが見える状態を出さない */
 document.body.appendChild(el);
 const dx=(toRect.left+toRect.width/2)-(fromRect.left+fromRect.width/2);
 const dy=(toRect.top+toRect.height/2)-(fromRect.top+fromRect.height/2);
 const sc=Math.min(1.25, Math.max(.45, toRect.width/Math.max(fromRect.width,1)));
 el.style.transition="transform "+dur+"ms cubic-bezier(.3,.65,.3,1), opacity "+dur+"ms ease";
-/* イラストの読み込み・デコードが終わってから飛ばし始める（最大240msだけ待つ）。
-   先読み済みのカードでは待ち時間はゼロで従来通りのテンポで移動する。
-   これにより、読み込みが間に合わずイラストが空欄のままカードが移動し、
-   墓地へ落ちたカードを目視で確認できない、という事態を防ぐ */
-return artReady(src, 240).then(()=>new Promise(res=>{
+/* イラストの読み込み・デコードが終わってから飛ばし始める。先読み側の
+   Image（artReady）だけでなく、この飛ぶ要素自身の img の decode() 完了も
+   待つ（別要素でデコード済みでも、新しい img の描画が間に合わず空欄の
+   まま飛ぶことがあるため）。対戦用イラストは全件 warmNextArt で常時
+   温めてあるため通常は待ち時間ゼロで、読み込みが本当に間に合わない
+   場合だけ最大500msまで待ってから従来通り飛ばす */
+const flyImg=el.querySelector("img");
+const flyReady=Promise.all([artReady(src, 240), (flyImg&&flyImg.decode)? flyImg.decode().catch(()=>{}) : Promise.resolve()]);
+return Promise.race([flyReady, new Promise(r=>setTimeout(r,500))]).then(()=>new Promise(res=>{
+el.style.visibility="";
 requestAnimationFrame(()=>{ requestAnimationFrame(()=>{
 el.style.transform="translate("+dx+"px,"+dy+"px) scale("+sc+") rotate("+(opts.spin||0)+"deg)";
 el.style.opacity=".96";
@@ -21050,6 +21179,7 @@ return;
 }
 if(opts && opts.lossText!=null) showDeckLoss(p, n, opts.lossText);
 else showDeckLoss(p, n); /* ダメージ表示は残りデッキ枚数で頭打ちにしない（damage と同じ） */
+if(typeof warmNextArt==="function") warmNextArt(); /* 連続で落ちるカードを含め対戦用イラスト全件を、送り始める直前に温め直す */
 for(let i=0;i<n;i++){
 if(G.over) return;
 const pl=G.players[p];
@@ -21097,6 +21227,7 @@ if(shieldAtStart && amount>0){ log((p===0?"あなた":"CPU")+"は"+LB+"シール
 if(amount>0){ showDeckLoss(p, amount);
 if(pl.deck.length>0) playDamageSe(); /* ダメージ発生音：「－n」表示と同時、ダメージ1件につき1回 */
 if(opts.phoenixBurstDamage) playPhoenixBurstDamageFx(p); /* フェニックスの大技の5ダメージ：受ける瞬間（ダメージ表示・発生音と同時）に、受ける側の盤面中心で赤い煙状の炎がボゥッと燃える専用演出＋添付音源SE（ダメージ処理とは並行して見せる） */ }
+if(amount>0&&typeof warmNextArt==="function") warmNextArt(); /* 連続で落ちるカードを含め対戦用イラスト全件を、送り始める直前に温め直す */
 let dealt=0;
 for(let i=0;i<amount;i++){
 if(G.over) return dealt;
@@ -28617,22 +28748,30 @@ $("#btnLogClose").onclick=()=>{ playSe("decide"); $("#logwin").classList.remove(
 /* ============ タイトルに戻る（対戦を中断してデッキ選択画面へ） ============ */
 $("#btnToTitle").onclick=()=>{
 /* チュートリアル中も常時使用可：押した場合はチュートリアルを終了してタイトル画面へ戻る。
-   表示中のナレーションは破棄し、保留中のナレーション待ちも解いてから従来の離脱処理へ進む */
-if(tutor){ tutor=null; if(narrQueue){ const q=narrQueue; narrQueue=null; q.res(); } $("#narrModal").classList.remove("on"); }
-document.body.classList.remove("tut-on");
+   ゲーム進行の停止は即時に行い、表示中のウィンドウと画面の切り替えは
+   短い暗転の中でまとめて行う（別ウィンドウだけ先に消えて盤面が見える
+   形にはしない） */
+let narrResolve=null;
+if(tutor){ tutor=null; if(narrQueue){ narrResolve=narrQueue.res; narrQueue=null; } }
 playSe("cancel"); /* キャンセル音：タイトルに戻る */
 fadeOutBattleBgm(); /* 対戦BGM：対戦を中断してタイトルへ戻るので止める */
+if(G){ G.over=true; } /* 進行中の処理は G.over のチェックで順次停止する */
+sceneFadeTransition(()=>{
+if(narrResolve) narrResolve();
+$("#narrModal").classList.remove("on");
+document.body.classList.remove("tut-on");
 hidePromptModal(); hideResult(); closeDetailSilent(); hideNotice(); clearFxNote();
 if(mode && ((mode.type==="target" && mode.effectTarget) || mode.type==="ownTarget") && mode.abort) mode.abort(-1); /* 効果対象／自分のカードの選択待ちを解いてから離脱する（呼び出し側は取りやめとして進む） */
 mode=null; armedAtk=null; sel=null; busy=false;
-if(G){ G.over=true; } /* 進行中の処理は G.over のチェックで順次停止する */
+const gameEl=$("#game"); if(gameEl) gameEl.classList.remove("choice-scene");
 clearDefeatFx();
 $("#logwin").classList.remove("on"); hideShowdown();
 $("#graveview").style.display="none"; $("#game").style.display="none"; $("#setup").style.display="block";
 startTitleBgm();
 window.scrollTo(0,0);
-if(typeof window.openStockedPacks==="function") window.openStockedPacks(); /* 未開封パックのストックがあれば、タイトルへ戻ると同時に連続で開封する */
-if(typeof window.checkUnlockNotices==="function") window.checkUnlockNotices(); /* 解放お知らせ（初回のみ）：パック開封へ進んだ場合は closePack 側で判定される */
+const opened=(typeof window.openStockedPacks==="function")&&window.openStockedPacks(); /* 未開封パックのストックがあれば、同じ暗転の中で連続開封へ進む */
+if(!opened&&typeof window.checkUnlockNotices==="function") window.checkUnlockNotices(); /* 解放お知らせ（初回のみ）：パック開封へ進んだ場合は closePack 側で判定される */
+});
 };
 $("#logwin").addEventListener("click", e=>{ if(e.target.id==="logwin") $("#logwin").classList.remove("on"); });
 
@@ -29252,12 +29391,17 @@ return options[0].value;
    読み込むと回線・デコードが間に合わず、ドローやデッキ→墓地の移動演出で
    イラスト部分が空欄のままカードが動いてしまう。特に纏まったダメージで
    複数枚が連続して墓地へ落ちる場面では、落ちたカードを目視で確認できない。
-   そこで、タイトル画面の表示中に全カードのイラストを裏側で先読み＋デコード
-   しておき、デッキ選択・対戦開始のタイミングで使うデッキ分を最優先に
-   切り替える。移動演出（flyCard／playDrawReveal）は開始前にそのカードの
-   準備完了を短時間だけ待つため、先読みが済んでいれば待ち時間はゼロになる。
-   データセーバー（Save-Data）が有効な端末では全件の先読みは行わず、
-   対戦で使う両デッキ分だけを先読みする */
+   そこで、タイトル画面では選択中デッキ分を裏側で先読み＋デコードしておき、
+   対戦開始前のNow Loading画面では、その対戦で使われるカードイラスト全て
+   （自分と相手の両デッキの全カード＋カード裏面＋盤面背景）を取得＋
+   デコードし終わるまで待ってから対戦を始める。読み込んだ全ては非表示の
+   保持用コンテナ（#artWarm）に実際の img 要素として置いたまま対戦中ずっと
+   保持し続けるため、デッキの深い位置のカードが効果で突然表向きになっても、
+   墓地の底から戻っても、表示の瞬間に読み込み・デコード待ちにならない。
+   移動演出（flyCard／playDrawReveal）は開始前にそのカードの準備完了を
+   短時間だけ待つため、先読みが済んでいれば待ち時間はゼロになる。
+   データセーバー（Save-Data）が有効な端末ではタイトル画面での先読みは
+   行わないが、対戦で使う両デッキ分の読み込みは対戦開始前に必ず行う */
 const artPreloadImgs={}; /* src -> 先読みした Image（準備完了の判定に使う） */
 const artPreloadDone=new Set();
 const artPreloadBusy=new Set();
@@ -29311,18 +29455,56 @@ const dk=DECKS[pl.deckKey]; if(dk) for(const c of dk.cards) srcs.push(artSrcOf(c
 }
 artPreload(srcs, true);
 }
+/* ---- 対戦用イラストの保持（#artWarm） ----
+   対戦開始前に読み込んだ全イラストは、非表示の #artWarm 内に実際の img
+   要素として置いたまま対戦中ずっと保持する。DOMの外に Image オブジェクト
+   だけを保持していると、対戦が長引いた時に端末側のメモリ都合で
+   デコード済みビットマップが破棄され、表示の瞬間に再デコードが間に合わず
+   イラストが空欄のまま飛ぶことがあるため。保持する img は盤面のカードと
+   同程度の小さい表示サイズ（CSSで72×96px）にし、フルサイズの
+   ビットマップを全件抱え込まない。対戦画面を離れたら clearArtWarm で
+   空にして、タイトル画面側に保持を残さない */
+let artWarmSig="", artWarmAt=0;
+const artWarmImgs={}; /* src -> #artWarm 内の img */
+function artWarmBox(){
+let box=document.getElementById("artWarm");
+if(!box){ box=document.createElement("div"); box.id="artWarm"; box.setAttribute("aria-hidden","true"); document.body.appendChild(box); }
+return box;
+}
+/* #artWarm の中身を指定した一式にそろえる（対戦で使わない分は外して解放し、
+   足りない分は先読み済みの Image をそのまま移すか、新規に読み込む） */
+function syncArtWarm(srcs){
+const box=artWarmBox();
+for(const src of Object.keys(artWarmImgs)){ if(srcs.indexOf(src)<0){ artWarmImgs[src].remove(); delete artWarmImgs[src]; } }
+for(const src of srcs){
+artPinnedSrcs.add(src); /* 対戦用の固定保持に含め、保持上限の押し出しで捨てられないようにする */
+let im=artWarmImgs[src];
+if(!im){
+im=artPreloadImgs[src];
+if(im&&im.complete&&im.naturalWidth>0){ im.alt=""; im.decoding="async"; box.appendChild(im); }
+else { im=new Image(); im.alt=""; im.decoding="async"; box.appendChild(im); im.src=src; }
+artWarmImgs[src]=im;
+}
+}
+}
 /* その対戦で盤面に現れ得るイラスト一式（両デッキの全カード＋カード裏面＋
    両盤面の背景。創造神アニマリアが入っている場合は専用盤面背景も）。
-   実物インスタンス（デッキ／手札／墓地／フィールド／マナ）とデッキ定義の
-   両方から集めるため、ごちゃまぜデッキ・オンラインの相手デッキでも漏れない */
+   実物インスタンス（デッキ／手札／墓地／フィールド／マナ。下に重なっている
+   カードも含む）とデッキ定義の両方から集めるため、デッキの深い位置に
+   あるカードも、ごちゃまぜデッキ・オンラインの相手デッキでも漏れない */
 function battleArtSrcs(){
 const srcs=["assets/img/img-27086c.jpg"];
 if(typeof G==="undefined"||!G||!G.players) return srcs;
 let hasGod=false;
+const pushInst=function(inst){
+if(!inst||!inst.def) return;
+srcs.push(artSrcOf(inst.def)); if(inst.def==="s1-god") hasGod=true;
+if(Array.isArray(inst.under)) for(const u of inst.under) pushInst(u); /* 重なっている下のカードも、剥がれて墓地へ送られる時に表示される */
+};
 G.players.forEach(function(pl, s){
 if(!pl) return;
 const insts=(pl.deck||[]).concat(pl.hand||[], pl.grave||[], pl.field||[], pl.mana||[]);
-for(const inst of insts){ if(inst&&inst.def){ srcs.push(artSrcOf(inst.def)); if(inst.def==="s1-god") hasGod=true; } }
+for(const inst of insts) pushInst(inst);
 const dk=DECKS[pl.deckKey];
 if(dk&&dk.cards) for(const c of dk.cards){ srcs.push(artSrcOf(c.id)); if(c.id==="s1-god") hasGod=true; }
 srcs.push((s===1&&G.cpuFieldImg)? G.cpuFieldImg : (pl.deckKey==="F"||pl.deckKey==="H")? "assets/board-original.jpg" : "assets/board-"+String(pl.deckKey).toLowerCase()+".jpg");
@@ -29334,43 +29516,46 @@ return Array.from(new Set(srcs));
 /* 対戦用イラスト一式（自分と相手の両デッキの全カード＋カード裏面＋盤面背景）を
    取得＋デコードし、全て終わるまで待つ（対戦開始前のNow Loading画面から
    呼ばれる）。通常の先読みキュー（同時2件）とは別に同時6件で読み、
-   読み終わった分は固定保持して対戦中の押し出しを防ぐため、相手が召喚した
-   カードのイラストも表示時点で読み込み待ちにならない。失敗した画像は
-   最大3回まで再試行し、それでも駄目なら settled として進む（表示時に
-   通常読み込みされる）。回線が止まった場合の保険として全体で90秒を
-   上限とし、その時点で未完了分は先読みキューへ回して後追いさせる */
+   読み終わった全てを #artWarm へ移して対戦中ずっと保持するため、相手が
+   召喚したカードも、効果で突然表向きになったカードも、表示時点で
+   読み込み待ちにならない。失敗した画像（取得失敗・デコード失敗）は
+   間隔を空けて最大4回まで再試行し、それでも駄目なら settled として
+   進む（#artWarm の img と表示時の通常読み込みで後追いする）。
+   回線が止まった場合の保険として全体で90秒を上限とし、その時点で
+   未完了分は先読みキューへ回して後追いさせる */
 function loadBattleArt(){
 const srcs=battleArtSrcs();
 artPinnedSrcs=new Set(srcs);
 artPreloadQueue=artPreloadQueue.filter(s=>srcs.indexOf(s)<0); /* キュー側との二重読み込みを避ける */
+for(const src of Object.keys(artWarmImgs)){ if(srcs.indexOf(src)<0){ artWarmImgs[src].remove(); delete artWarmImgs[src]; } } /* 前の対戦でだけ使っていた保持分は先に解放する */
+artWarmSig=""; /* 対戦開始後の warmNextArt で全件を見直させる */
 let ready=0, settled=0, idx=0, finished=false;
 return new Promise(function(resolve){
 const finish=function(){
 if(finished) return; finished=true;
 const rest=srcs.filter(s=>!artPreloadDone.has(s));
 if(rest.length) artPreload(rest, true); /* 上限で切り上げた分は後追いで読み込む */
-resolve({total:srcs.length, ready:ready});
+try{ syncArtWarm(srcs); }catch(e){} /* 読み込んだ全てを保持用DOMへ移し、対戦中ずっとデコード済みのまま保つ */
+const decodes=srcs.map(function(src){ const im=artWarmImgs[src]; return (im&&im.decode)? im.decode().catch(function(){}) : Promise.resolve(); });
+Promise.race([Promise.all(decodes), new Promise(function(r){ setTimeout(r,5000); })]).then(function(){ resolve({total:srcs.length, ready:ready}); }); /* 保持用img側のデコード完了まで待ってから対戦へ進む（保険上限5秒） */
 };
 const timer=setTimeout(finish, 90000);
 const one=function(src, attempt){
 return new Promise(function(res){
-const kept=artPreloadImgs[src];
-if(kept&&kept.complete&&kept.naturalWidth>0){
-artPreloadDone.add(src); retainArtPreload(src, kept);
-if(kept.decode) kept.decode().then(function(){ res(true); }, function(){ res(true); });
-else res(true);
-return;
-}
-const img=new Image();
-img.onload=function(){
+const retry=function(){
+if(attempt<3) setTimeout(function(){ one(src, attempt+1).then(res); }, 300*(attempt+1));
+else { artPreloadDone.delete(src); res(false); } /* 後追いの先読み・保持用imgで読み直せるよう、完了扱いにしない */
+};
+const settle=function(img){
 artPreloadDone.add(src); retainArtPreload(src, img);
-if(img.decode) img.decode().then(function(){ res(true); }, function(){ res(true); });
+if(img.decode) img.decode().then(function(){ res(true); }, retry);
 else res(true);
 };
-img.onerror=function(){
-if(attempt<2) setTimeout(function(){ one(src, attempt+1).then(res); }, 300*(attempt+1));
-else res(false);
-};
+const kept=artPreloadImgs[src];
+if(kept&&kept.complete&&kept.naturalWidth>0){ settle(kept); return; }
+const img=new Image();
+img.onload=function(){ if(img.naturalWidth>0) settle(img); else retry(); };
+img.onerror=retry;
 img.src=src;
 });
 };
@@ -29403,6 +29588,42 @@ im.src=src;
 setTimeout(fin, timeoutMs||240);
 });
 }
+/* ---- 対戦用イラスト全件の常時ウォームアップ ----
+   対戦中は、その対戦で使われるイラスト全て（両デッキの全カード＋
+   カード裏面＋盤面背景）を #artWarm 内に置いたまま保持し続ける。
+   デッキ上部や墓地底だけでなく全件を保持するため、ダメージで連続して
+   墓地へ落ちるカードも、墓地の深い位置から戻る・召喚されるカードも、
+   効果で突然表向きになるカードも、表示の瞬間に読み込み・デコード待ちに
+   ならない。render() のたびに中身を見直し、オンライン対戦で相手の
+   カードが新たに現れるなど一式が変わった時はその分も保持へ加える。
+   中身が変わらない場合も20秒ごとに全件へ decode() を掛け直し、端末側の
+   メモリ都合で破棄されていたビットマップを先回りで復元する
+   （保持済みなら即座に解決する）。
+   温めた img は artPreloadImgs にも登録し、flyCard／playDrawReveal の
+   artReady がそのまま使えるようにする。対戦画面を離れたら clearArtWarm で
+   空にして、タイトル画面側に保持を残さない */
+function warmNextArt(){
+try{
+if(typeof G==="undefined"||!G||!G.players) return;
+const uniq=battleArtSrcs();
+const sig=uniq.slice().sort().join("|"), now=Date.now(); /* カードがゾーン間を移動して並びが変わっただけでは見直さない（集合が変わった時だけ） */
+if(sig===artWarmSig&&now-artWarmAt<20000) return; /* 変化なし：render() の頻回呼び出しでDOMを触らない */
+artWarmSig=sig; artWarmAt=now;
+syncArtWarm(uniq);
+for(const src of uniq){
+const im=artWarmImgs[src]; if(!im) continue;
+if(im.decode) im.decode().then(function(){ artPreloadDone.add(src); retainArtPreload(src,im); }, function(){});
+else if(im.complete&&im.naturalWidth>0){ artPreloadDone.add(src); retainArtPreload(src,im); }
+}
+}catch(e){}
+}
+function clearArtWarm(){
+try{
+for(const src of Object.keys(artWarmImgs)){ artWarmImgs[src].remove(); delete artWarmImgs[src]; }
+artWarmSig=""; artWarmAt=0;
+artPinnedSrcs=new Set(); /* 対戦を離れたら固定保持も解き、タイトル画面側の先読み上限に戻す */
+}catch(e){}
+}
 /* タイトル画面の裏で全カードイラスト＋盤面背景を先読みする（カード裏面→選択中デッキ→他デッキ→盤面背景の順） */
 function artPreloadAll(){
 /* 全デッキ分を先読みするとデコード済み画像だけで数百MBになり得るため、
@@ -29429,7 +29650,7 @@ else window.addEventListener("load", ()=>setTimeout(artPreloadAll, 500));
    （オンライン対戦など startGame を通らない経路の保険） */
 (function(){
 const gEl=$("#game"); if(!gEl||typeof MutationObserver==="undefined") return;
-const sync=()=>{ const on=gEl.style.display==="flex"; document.body.classList.toggle("in-battle", on); if(on){ artPreloadBattleDecks(); preloadBattleSeBuffers(); } };
+const sync=()=>{ const on=gEl.style.display==="flex"; document.body.classList.toggle("in-battle", on); if(on){ artPreloadBattleDecks(); preloadBattleSeBuffers(); warmNextArt(); } else clearArtWarm(); };
 new MutationObserver(sync).observe(gEl, {attributes:true, attributeFilter:["style"]});
 sync();
 })();
@@ -29482,12 +29703,12 @@ refreshDeckViewEdit();
 $("#deckViewList").innerHTML=dk.cards.map((c,i)=>'<button type="button" class="grave-item" data-deck-idx="'+i+'" aria-label="'+esc(c.name)+'の詳細"><img loading="lazy" decoding="async" src="assets/'+c.id+'.jpg" alt="'+esc(c.name)+'"><span class="cnt-badge">×'+c.n+'</span><div class="gi-txt"><span class="gi-name">'+esc(c.name)+'</span><span class="gi-rp">R'+c.rank+"／P"+c.power+'</span><span class="gi-grave">'+LB+GRAVE_NAME[c.grave[0]]+RB+(c.grave[0]==="boost"?'<span class="mod-plus">＋'+c.grave[1]+'</span>':c.grave[0]==="weak"?'<span class="mod-minus">－'+c.grave[1]+'</span>':"")+'</span><span class="gi-cnt">採用枚数 ×'+c.n+"</span></div></button>").join("");
 $("#deckViewList").querySelectorAll("[data-deck-idx]").forEach(el=>{ el.onclick=()=>{ const c=deckViewCards[+el.dataset.deckIdx]; if(c) showDetailCard(0, mkInst(c.id), false, true, {closeBtn:!!deckViewFromEdit}); }; }); /* 編集画面経由で開いた構成確認の詳細は、イラスト下の「閉じる」ボタンで閉じる */
 }
-$("#setup").style.display="none"; $("#deckview").style.display="block"; window.scrollTo(0,0);
+sceneFadeTransition(()=>{ $("#setup").style.display="none"; $("#deckedit").style.display="none"; $("#deckview").style.display="block"; window.scrollTo(0,0); });
 }
 /* 「詳細を見る」：そのデッキの一覧を開くだけで、デッキの選択状態（pickDeck）は変えない。
    項目本体への伝播を止めて、選択の切り替えやデッキ選択音が走らないようにする */
 document.querySelectorAll("[data-deck-detail]").forEach(b=>{ b.onclick=e=>{ e.stopPropagation(); openDeckView(b.dataset.deckDetail); }; });
-$("#deckBack").onclick=()=>{ playSe("decide"); closeDetailSilent(); $("#deckview").style.display="none"; if(deckViewFromEdit){ deckViewFromEdit=false; $("#deckedit").style.display="block"; } else { $("#setup").style.display="block"; } window.scrollTo(0,0); };
+$("#deckBack").onclick=()=>{ playSe("decide"); sceneFadeTransition(()=>{ closeDetailSilent(); $("#deckview").style.display="none"; if(deckViewFromEdit){ deckViewFromEdit=false; $("#deckedit").style.display="block"; } else { $("#setup").style.display="block"; } window.scrollTo(0,0); }); };
 /* 「現在の構成を確認」（編集画面経由）で枚数を調整した後の表示更新：
    見出しの合計枚数と墓地効果の内訳を差し替え、各項目のバッジ／カウント／ボタンの
    有効・無効を更新する（編集画面の refreshEditCtrls と同じ流儀で、一覧は作り直さない）。
@@ -29532,8 +29753,8 @@ $("#cpuDeckSel").onchange=e=>{ SET.cpuDeck=e.target.value; if(DECKS[SET.cpuDeck]
 document.querySelectorAll("#diffSeg button").forEach(b=>{ b.onclick=()=>{ playSe("decide"); SET.diff=b.dataset.d;
 document.querySelectorAll("#diffSeg button").forEach(x=>x.classList.toggle("sel", x===b));};});
 $("#btnStart").onclick=()=>{ if(SET.deck==="F"&&!customDeckValid()){ playSe("cancel"); const bad=customConditions().filter(c=>!c.ok).map(c=>c.name); showNotice("オリジナルデッキの構築条件を満たしていません","未達成の条件："+bad.join("／")+"。「デッキを編集」から条件を満たしてください。"); return; } beginBattleWithCue(false); };
-$("#btnTutorial").onclick=()=>{ playSe("decide"); fadeOutTitleBgm(); startGame(true);};
-$("#btnHowto").onclick=()=>{ playSe("decide"); $("#setup").style.display="none"; $("#howto").style.display="block"; window.scrollTo(0,0);};
+$("#btnTutorial").onclick=()=>{ playSe("decide"); fadeOutTitleBgm(); startGameWithSceneFade(true);};
+$("#btnHowto").onclick=()=>{ playSe("decide"); sceneFadeTransition(()=>{ $("#setup").style.display="none"; $("#howto").style.display="block"; window.scrollTo(0,0); });};
 /* ============ 設定ページ（タイトル画面の「設定」ボタンで開く別ページ） ============
    BGMボリューム／SEボリューム（5段階：0%／50%／100%／150%／200%）、テーマ曲の選定
    （相手のデッキ準拠／自分のデッキ準拠／各デッキ名）、効果の演出（通常／簡略）を
@@ -29545,13 +29766,13 @@ document.querySelectorAll("#seVolBar .vol-tick").forEach(b=>{ const on=+b.datase
 $("#themeSel").value=SET.theme;
 document.querySelectorAll("#fxSeg button").forEach(b=>b.classList.toggle("sel", b.dataset.f===SET.anim));
 }
-$("#btnSettings").onclick=()=>{ playSe("decide"); syncSettingsUI(); $("#setup").style.display="none"; $("#settings").style.display="block"; window.scrollTo(0,0); };
+$("#btnSettings").onclick=()=>{ playSe("decide"); syncSettingsUI(); sceneFadeTransition(()=>{ $("#setup").style.display="none"; $("#settings").style.display="block"; window.scrollTo(0,0); }); };
 document.querySelectorAll("#bgmVolBar .vol-tick").forEach(b=>{ b.onclick=()=>{ SET.bgmVol=+b.dataset.v; saveSettings(); syncSettingsUI(); applyBgmVolume(); playSe("select"); }; });
 document.querySelectorAll("#seVolBar .vol-tick").forEach(b=>{ b.onclick=()=>{ SET.seVol=+b.dataset.v; saveSettings(); syncSettingsUI(); playSe("select"); }; }); /* 選択音は新しいSEボリュームで鳴る（一番左では無音） */
 $("#themeSel").onchange=e=>{ SET.theme=e.target.value; saveSettings(); playSe("select"); };
 document.querySelectorAll("#fxSeg button").forEach(b=>{ b.onclick=()=>{ SET.anim=b.dataset.f; saveSettings(); syncSettingsUI(); playSe("select"); }; }); /* 効果の演出：「通常」＝従来の標準側、「簡略」＝従来の高速（短縮）側 */
-document.querySelectorAll("[data-back]").forEach(b=>{ b.onclick=()=>{ playSe("decide"); $("#howto").style.display="none"; $("#cardlist").style.display="none"; $("#settings").style.display="none";
-if(G&&$("#game").dataset.open==="1"){ $("#game").style.display="flex";} else { $("#setup").style.display="block"; startTitleBgm(); } };});
+document.querySelectorAll("[data-back]").forEach(b=>{ b.onclick=()=>{ playSe("decide"); sceneFadeTransition(()=>{ $("#howto").style.display="none"; $("#cardlist").style.display="none"; $("#settings").style.display="none";
+if(G&&$("#game").dataset.open==="1"){ $("#game").style.display="flex";} else { $("#setup").style.display="block"; startTitleBgm(); } window.scrollTo(0,0); }); };});
 /* ============ オリジナルデッキ（デッキ編集） ============
    デッキ選択の6つ目「オリジナルデッキ」（キー"F"）はプレイヤー専用で、
    全5デッキの全75種のカードと、Agent Bonclars／Storage 1／Secretの調整中カードから自由に組み合わせて1つのデッキを作れる。
@@ -29794,20 +30015,22 @@ refreshDeckViewEdit(); /* 「現在の構成を確認」画面内で調整した
 }
 function openDeckEditor(){
 playSe("decide");
-closeDetailSilent();
 editSortMode="rank-asc"; /* 編集画面を開き直したら初期の「RANKが低い順」に戻す */
 resetEditDeckShow(); /* グループの表示チェックも全て外した初期状態に戻す */
 renderEditor();
+sceneFadeTransition(()=>{
+closeDetailSilent();
 $("#setup").style.display="none"; $("#deckedit").style.display="block"; window.scrollTo(0,0);
 try{ startDeckBgm(); }catch(e){} /* デッキ編集画面ではパック開封画面と共通のBGMを流す */
+});
 }
 /* 「デッキを編集」：編集画面を開くだけで、デッキの選択状態は変えない（項目本体への伝播を止める） */
 $("#btnEditDeck").onclick=e=>{ e.stopPropagation(); openDeckEditor(); };
 /* 並び替え／絞り込みプルダウン：選択を保持したまま一覧だけを描き直す（ステータス表示は renderEditor 内で常時更新される） */
 $("#editSortSel").onchange=e=>{ editSortMode=e.target.value; playSe("select"); renderEditor(); };
-$("#editBack").onclick=()=>{ playSe("decide"); closeDetailSilent(); $("#deckedit").style.display="none"; $("#setup").style.display="block"; window.scrollTo(0,0); try{ stopDeckBgm(); }catch(e){} try{ startTitleBgm(); }catch(e){} /* 共通BGMを止めてタイトルBGMへ戻す */ };
+$("#editBack").onclick=()=>{ playSe("decide"); sceneFadeTransition(()=>{ closeDetailSilent(); $("#deckedit").style.display="none"; $("#setup").style.display="block"; window.scrollTo(0,0); try{ stopDeckBgm(); }catch(e){} try{ startTitleBgm(); }catch(e){} }); /* 共通BGMを止めてタイトルBGMへ戻す */ };
 /* 「現在の構成を確認」：デッキ詳細画面でオリジナルデッキの構成と条件の達成状況を表示する（戻り先は編集画面） */
-$("#btnViewCustom").onclick=()=>{ deckViewFromEdit=true; $("#deckedit").style.display="none"; openDeckView("F"); };
+$("#btnViewCustom").onclick=()=>{ deckViewFromEdit=true; openDeckView("F"); };
 /* 「デッキ内リセット」：現在投入してあるカードを全て0枚に戻し、自動保存も更新する */
 $("#btnResetCustom").onclick=()=>{ playSe("decide"); for(const id in customCounts) customCounts[id]=0; saveCustomDeck(); renderEditStatus(); refreshEditCtrls(); };
 /* ============ デッキのセーブ／ロード（スロット5つ） ============
@@ -30640,6 +30863,7 @@ return '<img src="assets/'+c.id+'.jpg" alt="">'
 
 function openPackFlow(result, isTest){
 try{ stopPackRareLoopSe(); }catch(e){} /* 新しいパックの開封を始める時は、前のパックの発光ループ音が残っていれば止める */
+return sceneFadeTransition(()=>{
 const prevFrom=packState&&packState.from? packState.from: null; /* 連続開封時は遷移元を引き継ぐ */
 packState={picks:(result&&result.picks)||[], idx:0, isTest:!!isTest, secretNow:!!(result&&result.secretNow), busy:false, torn:false, awaitingReveal:false, awaitingNext:false, from:prevFrom};
 const modal=qs("#packModal"); if(!modal) return;
@@ -30672,6 +30896,7 @@ try{ startPackBgm(); }catch(e){} /* 開封画面のBGM（パック開封／デ�
 const packVisual=qs("#packVisual");
 packVisual.onclick=function(){ if(packState&&packState.awaitingReveal){ enterCardFlipScreen(); return; } tearPack(); };
 packVisual.onkeydown=function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); if(packState&&packState.awaitingReveal){ enterCardFlipScreen(); return; } tearPack(); } };
+});
 }
 
 /* 超レア封入時：開口部からキラキラの星を沢山飛び出させる。
@@ -30753,6 +30978,8 @@ function enterCardFlipScreen(){
 if(!packState||!packState.awaitingReveal||packState.busy) return;
 packState.awaitingReveal=false;
 try{ stopPackRareLoopSe(); }catch(e){} /* カードをめくる画面に入るので、黄色い光のSEを止める */
+sceneFadeTransition(()=>{
+if(!packState) return;
 /* 口から裏向きカード3枚が重なって出てくる */
 qs("#packVisual").style.display="none";
 qs("#packHint").textContent="カードをタップして1枚ずつめくってください";
@@ -30772,6 +30999,7 @@ qs("#packHint").textContent="";
 qs("#packMsg").textContent="手に入れられるカードはもうありません（全て集め切りました）。";
 const bc0=qs("#btnPackClose"); bc0.textContent=(!packState.isTest&&packStock.length)? "次のパックを開ける": "閉じる"; bc0.style.display="";
 }
+});
 }
 
 function reflect(el, times){
@@ -30890,6 +31118,7 @@ se("decide"); /* 決定音：3枚全てめくり終えて、当てたカード�
 /* 山札エリアとヒントを畳んでから3枚をまとめて表示し、上部に余分な空間を残さない */
 stack.style.display="none";
 const revealed=qs("#packRevealed");
+revealed.classList.remove("scene-fade-in"); void revealed.offsetWidth; revealed.classList.add("scene-fade-in");
 stack.querySelectorAll(".pk-card").forEach(function(c){
 c.classList.remove("sweeping","fast"); /* はける演出の状態を結果表示へ持ち込まない */
 c.style.display=""; c.style.transform=""; c.style.zIndex="";
@@ -30938,6 +31167,7 @@ return;
 }
 /* 専用画面を閉じて、遷移元の画面（タイトル画面）へ戻る */
 se("decide"); /* 決定音：タイトル画面へ戻るボタンを押した時（ストックが残っていて次のパックを開ける分岐では鳴らさない） */
+sceneFadeTransition(()=>{
 const modal=qs("#packModal"); if(modal) modal.classList.remove("on");
 packState=null;
 try{ stopPackBgm(); }catch(e){} /* 開封画面のBGM（パック開封／デッキ編集 共通BGM）を止める */
@@ -30947,6 +31177,7 @@ window.scrollTo(0,0);
 try{ startTitleBgm(); }catch(e){} /* 遷移元画面のBGM（タイトルBGM）へ戻す */
 refreshCollectionUI();
 checkUnlockNotices(); /* タイトル画面へ戻ったので、解放お知らせ（初回のみ）を判定する */
+});
 }
 
 /* ---------- 結線 ---------- */
@@ -31384,7 +31615,7 @@ showResult=function(w){
     $("#btnNetRematch").onclick=function(){ playSe("decide"); if(window.__NET3) window.__NET3.request(); };
     $("#btnNetAccept").onclick=function(){ playSe("decide"); if(window.__NET3) window.__NET3.accept(); };
     $("#btnNetDecline").onclick=function(){ playSe("cancel"); if(window.__NET3) window.__NET3.decline(); };
-    $("#btnNetToTitle").onclick=function(){ playSe("decide"); hideResult(); if(window.__NET_ROOM_EXIT) window.__NET_ROOM_EXIT("result"); };
+    $("#btnNetToTitle").onclick=function(){ playSe("decide"); if(window.__NET_ROOM_EXIT) window.__NET_ROOM_EXIT("result"); else hideResult(); };
     /* 段階3：結果画面が出たら、ルーム管理側へ再戦の合意監視を始めさせる */
     if(window.__NET3 && window.__NET3.onResult){ try{ window.__NET3.onResult(); }catch(e){} }
     return;
@@ -31566,6 +31797,7 @@ async function netStartGame(myKey, oppKey){
   var themeKey = resolveBattleBgmKey(themeKeyRaw); /* オリジナルデッキ（自分の"F"／相手の"H"）には専用のテーマ曲があるため基本的にはそのままキーとして使うが、自分の"F"では選択中のフィールドデザインのフィールドBGM（各ストラクチャーデッキのフィールドは対応デッキのキー"A"〜"E"、「ANIMARIA」は"N"等）へ差し替える（resolveBattleBgmKey） */
   bbgmPending = BBGM_FILES[themeKey] ? themeKey : null;
   await waitBattleAssetsReady(preloadBattleSeBuffers(), battleBgmPreloadKeys(themeKey)); /* CPU戦と同じく、両デッキのイラスト全て、戦闘BGMと終盤BGMの完全な読み込み、SE（上限3秒）の読み込み完了を待ってから盤面を表示・公開する（ゲスト側も準備完了の合図前に同じ読み込みを済ませる） */
+  await sceneFadeTransition(function(){
   $("#setup").style.display="none";
   var hw=$("#howto"); if(hw) hw.style.display="none";
   var cl=$("#cardlist"); if(cl) cl.style.display="none";
@@ -31573,6 +31805,7 @@ async function netStartGame(myKey, oppKey){
   var gv=$("#graveview"); if(gv) gv.style.display="none";
   $("#game").style.display="flex";
   window.scrollTo(0,0);
+  });
   log("対戦開始：あなた＝"+DECKS[myKey].name+"／相手＝"+DECKS[oppKey].name);
   /* 対戦BGMのテーマ判定・開始保留・完全な読み込みは盤面表示前の
      waitBattleAssetsReady までに済ませてある。実際の開始は最初の
@@ -31926,15 +32159,17 @@ function attachGuestListeners(){
   });
 }
 function enterGuestScreen(myKey, oppKey){
-  var op=$("#onlinePage"); if(op) op.style.display="none";
-  var st=$("#setup"); if(st) st.style.display="none";
-  var gm=$("#game"); if(gm) gm.style.display="flex";
-  window.scrollTo(0,0);
   try{ fadeOutTitleBgm(); }catch(e){}
   hideResult(); hideNotice(); clearFxNote(); closeDetailSilent(); clearDefeatFx();
   G=guestBlankG(myKey, oppKey);
   busy=true; /* ゲスト側は問い合わせUI以外で盤面を操作させない */
   render();
+  sceneFadeTransition(function(){
+  var op=$("#onlinePage"); if(op) op.style.display="none";
+  var st=$("#setup"); if(st) st.style.display="none";
+  var gm=$("#game"); if(gm) gm.style.display="flex";
+  window.scrollTo(0,0);
+  });
 }
 
 /* ---------- 接続状態（プレゼンス）・切断待ち ---------- */
@@ -32042,6 +32277,10 @@ window.__NETB={
     netWatchAborted();
     overrideToTitle(true);
     try{ fadeOutTitleBgm(); }catch(e){}
+    /* ゲストの準備完了を待つ間にも、両デッキのカードイラスト全てを
+       先読みしておく（完了待ちと保持は netStartGame 側の
+       waitBattleAssetsReady／loadBattleArt が行う） */
+    try{ if(typeof artPreloadDeck==="function"){ artPreloadDeck(NET.myKey); artPreloadDeck(NET.oppKey); } }catch(e){}
     await netWaitReady();
     await netStartGame(NET.myKey, NET.oppKey);
   },
@@ -32172,9 +32411,15 @@ return firebase.database.ServerValue.TIMESTAMP;
 
 /* ---------- 画面切り替え・エラー表示 ---------- */
 var VIEWS=["onlineLobby","onlineDeckPick","onlineCodeInput","onlineWaiting","onlineMatched","onlineNotice","onlineRematchWait"];
+var currentOnlineView="onlineLobby";
 function showView(id){
+var target=el(id);
+if(currentOnlineView===id&&target&&target.style.display!=="none") return Promise.resolve(); /* 同じ画面への再通知では暗転しない */
+return sceneFadeTransition(function(){
+currentOnlineView=id;
 VIEWS.forEach(function(v){ var n=el(v); if(n) n.style.display=(v===id)? "block": "none"; });
 window.scrollTo(0,0);
+});
 }
 function showError(msg){
 var n=el("onlineError"); if(!n) return;
@@ -32189,11 +32434,13 @@ var n=el("onlineConnStatus"); if(n) n.textContent=msg;
 }
 function openOnlinePage(){
 se("decide");
+clearError();
+setStatus("接続中…");
+sceneFadeTransition(function(){
 el("setup").style.display="none";
 el("onlinePage").style.display="block";
-clearError();
 showView("onlineLobby");
-setStatus("接続中…");
+});
 ensureFirebase().then(function(){
 setStatus("接続しました");
 }).catch(function(){
@@ -32201,13 +32448,16 @@ setStatus("");
 showError("オンライン対戦に接続できませんでした。通信環境を確認して、もう一度お試しください。");
 });
 }
-function backToTitle(){
+function backToTitle(afterChange){
 try{ stopAnimariaMillLoopSe(); }catch(e){}
+return sceneFadeTransition(function(){
 el("onlinePage").style.display="none";
 el("setup").style.display="block";
 window.scrollTo(0,0);
 try{ if(typeof startTitleBgm==="function") startTitleBgm(); }catch(e){}
+if(afterChange) afterChange(); /* 対戦画面・結果画面を隠す、通知画面へ差し替える等の表示切替は暗転の中で行う */
 try{ if(typeof window.checkUnlockNotices==="function") window.checkUnlockNotices(); }catch(e){} /* 解放お知らせ（初回のみ） */
+});
 }
 
 /* ---------- デッキ選択（既存のデッキ選択画面の流儀を流用） ---------- */
@@ -32407,15 +32657,21 @@ try{ if(window.__NETB) window.__NETB.reset(); }catch(e){}
 var ref=roomRef;
 detachRoom();
 if(ref){ ref.remove().catch(function(){}); }
-try{ hideResult(); }catch(e){}
 try{ fadeOutBattleBgm(); }catch(e){}
-var g=el("game"); if(g) g.style.display="none";
-backToTitle();
+backToTitle(function(){
+try{ hideResult(); }catch(e){}
+try{ closeDetailSilent(); hideNotice(); hidePromptModal(); }catch(e){}
+var lw=el("logwin"); if(lw) lw.classList.remove("on");
+try{ hideShowdown(); }catch(e){}
+var gv=el("graveview"); if(gv) gv.style.display="none";
+var g=el("game"); if(g){ g.style.display="none"; g.classList.remove("choice-scene"); }
 if(msg){
+el("setup").style.display="none";
 el("onlinePage").style.display="block";
 el("onlineNoticeMsg").textContent=msg;
 showView("onlineNotice");
 }
+});
 }
 function onRoomGoneDuringBattle(){
 closeRoomToTitle("相手が退出したため、対戦を終了しました");
@@ -32488,15 +32744,22 @@ rematchMatchedShown=false;
 if(window.__NETB&&window.__NETB.rematchUI) window.__NETB.rematchUI("agreed");
 battleEntered=false;
 try{ if(window.__NETB) window.__NETB.reset(); }catch(e){}
-try{ hideResult(); }catch(e){}
 try{ fadeOutBattleBgm(); }catch(e){}
-var g=el("game"); if(g) g.style.display="none";
 if(role==="host"&&roomRef){
 /* 前の対戦のデータと合意ノードを消し、デッキ再選択の局面へ移す */
 try{ roomRef.update({battle:null, rematch:null, status:"rematch", deckReady:null}); }catch(e){}
 }
+sceneFadeTransition(function(){
+try{ hideResult(); }catch(e){}
+try{ closeDetailSilent(); hideNotice(); hidePromptModal(); }catch(e){}
+var lw=el("logwin"); if(lw) lw.classList.remove("on");
+try{ hideShowdown(); }catch(e){}
+var gv=el("graveview"); if(gv) gv.style.display="none";
+var g=el("game"); if(g){ g.style.display="none"; g.classList.remove("choice-scene"); }
+el("setup").style.display="none";
 el("onlinePage").style.display="block";
 openDeckPick("rematch");
+});
 }
 /* 再戦のデッキ選択が両者そろったら対戦成立画面へ（役割は維持） */
 function checkRematchDecks(val){
@@ -32548,10 +32811,15 @@ try{ if(window.__NETB) window.__NETB.reset(); }catch(e){}
 var ref=roomRef;
 detachRoom();
 if(ref){ ref.remove().catch(function(){}); }
-try{ hideResult(); }catch(e){}
 try{ fadeOutBattleBgm(); }catch(e){}
-var g=el("game"); if(g) g.style.display="none";
-backToTitle();
+backToTitle(function(){
+try{ hideResult(); }catch(e){}
+try{ closeDetailSilent(); hideNotice(); hidePromptModal(); }catch(e){}
+var lw=el("logwin"); if(lw) lw.classList.remove("on");
+try{ hideShowdown(); }catch(e){}
+var gv=el("graveview"); if(gv) gv.style.display="none";
+var g=el("game"); if(g){ g.style.display="none"; g.classList.remove("choice-scene"); }
+});
 }
 /* ブリッジ（結果画面）から呼ばれる再戦フック */
 window.__NET3={
@@ -32581,15 +32849,21 @@ if(ref){
 if(wasHost||reason==="result"){ ref.remove().catch(function(){}); }
 else { ref.update({guest:null, status:"waiting", battle:null}).catch(function(){}); }
 }
-try{ hideResult(); }catch(e){}
 try{ fadeOutBattleBgm(); }catch(e){}
-var g=el("game"); if(g) g.style.display="none";
-backToTitle();
+backToTitle(function(){
+try{ hideResult(); }catch(e){}
+try{ closeDetailSilent(); hideNotice(); hidePromptModal(); }catch(e){}
+var lw=el("logwin"); if(lw) lw.classList.remove("on");
+try{ hideShowdown(); }catch(e){}
+var gv=el("graveview"); if(gv) gv.style.display="none";
+var g=el("game"); if(g){ g.style.display="none"; g.classList.remove("choice-scene"); }
 if(reason && reason!=="result"){
+el("setup").style.display="none";
 el("onlinePage").style.display="block";
 el("onlineNoticeMsg").textContent=(reason==="dcTimeout")? "相手の接続が切れたため、対戦を終了しました": "対戦を終了しました";
 showView("onlineNotice");
 }
+});
 };
 function hostStartBattle(){
 if(role!=="host"||battleEntered||!roomRef) return;
@@ -32801,10 +33075,12 @@ setStatus("接続しました");
 el("btnOnline").onclick=function(){
 try{ openOnlinePage(); }catch(e){
 try{
+sceneFadeTransition(function(){
 el("setup").style.display="none";
 el("onlinePage").style.display="block";
 showView("onlineLobby");
 showError("オンライン対戦を開始できませんでした。もう一度お試しください。");
+});
 }catch(e2){}
 }
 };

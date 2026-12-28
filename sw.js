@@ -5,7 +5,7 @@
    - Cross-origin traffic (Firebase online battles) is never intercepted.
    - To ship an update: replace the files, then bump CACHE_VERSION so
      visitors pick up the new version on their next launch. */
-const CACHE_VERSION = 'animaria-cache-v39';
+const CACHE_VERSION = 'animaria-cache-v40';
 const CORE = [
   './',
   './index.html',
