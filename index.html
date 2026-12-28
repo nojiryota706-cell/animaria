@@ -344,14 +344,14 @@ color:#6376a5; letter-spacing:.04em; text-indent:.04em; line-height:1.4; padding
    時点で消える）。移動中のカード
    （.fly-card）とエフェクト層・解説ウィンドウは #game の外にあるため
    暗くならず、専用演出が暗転した盤面の上で引き立つ。案内バー
-   （#modeBar）は通常は上下のバーと一緒に暗くなるが、フェニックスの
-   大技から【リザレクション】のマナコスト選択へ入った時だけは
-   .burst-bright が付き、明度を落とさずに表示する。同じ選択場面では
-   自分のマナゾーンのカードにも .burst-keep が付き、元の明るさで
-   表示する（選択済みの picked の明度だけは通常の選択場面と同じ）。
-   続く【リザレクション】の召喚するマスの選択でも、召喚可能で白く
-   明滅しているマス（.summon-slot-choice）には .burst-keep が付き、
-   暗転で明度を落とさず元の明るさで明滅する（fieldSlot が付ける）。
+   （#modeBar）は通常は上下のバーと一緒に暗くなるが、暗転中に盤面の
+   選択場面（マナコスト／召喚コスト／召喚するマス／効果対象／自分の
+   カード／攻撃対象）へ入った時は、どの召喚獣の大技でも .burst-bright
+   が付き、確定ボタンも含めて明度を落とさずに表示する。同じ選択場面では
+   選べるマス／カード（マナ候補・召喚するマス・攻撃側と攻撃対象など、
+   choice-dim でないもの）にも .burst-keep が付き、元の明るさで表示する
+   （選択済みの picked や召喚するマス内のイラストの明度だけは通常の
+   選択場面と同じ。fieldSlot／manaSlot／手札描画が付ける）。
    オーディンの暗転中（大技発動後の保持中を含む）は「戦闘フェイズへ」
    ボタンだけ暗くせず元の明るさで表示する（#game の .burst-dim-odin）。
    演出オフでは
@@ -370,14 +370,16 @@ background:radial-gradient(ellipse at 50% 50%, rgba(var(--bcore,255,255,255),.97
 opacity:calc(var(--bw,0)*.94);}
 #game.burst-dim .board::before,#game.burst-dim #fieldArea::before,#game.burst-dim .board::after{filter:brightness(var(--bb)) saturate(var(--bs)); transition:opacity 1.5s ease;}
 #game.burst-dim .board{border-color:rgba(65,88,143,calc(var(--bb)*.85));}
-#game.burst-dim .slot:not(.burst-keep),#game.burst-dim .side-label,#game.burst-dim .cpu-hand img,#game.burst-dim .handcard,#game.burst-dim .hand-empty,#game.burst-dim .topbar,#game.burst-dim .actionbar>*,#game.burst-dim #modeBar{filter:brightness(var(--bb)) saturate(var(--bs)); transition:none;}
-/* フェニックスの大技→【リザレクション】のマナコスト選択と続く召喚するマスの選択（「召喚する場所を選んでください」＋「やめる」）の案内バーは、暗転中でも明度を落とさない（.burst-bright は syncModeBar が付ける）。自分のマナゾーンのカードも manaSlot が .burst-keep を付けて元の明るさで表示する。召喚するマスの選択で召喚可能で白く明滅しているマスも、fieldSlot が .burst-keep を付けて明度を落とさない（上の .slot:not(.burst-keep) の除外で効く） */
+#game.burst-dim .slot:not(.burst-keep),#game.burst-dim .side-label,#game.burst-dim .cpu-hand img,#game.burst-dim .handcard:not(.burst-keep),#game.burst-dim .hand-empty,#game.burst-dim .topbar,#game.burst-dim .actionbar>*,#game.burst-dim #modeBar{filter:brightness(var(--bb)) saturate(var(--bs)); transition:none;}
+/* 大技の暗転中に選択場面へ入った時は、どの召喚獣の大技でも案内バー（確定ボタン含む）と選べるマス／カードだけ明度を落とさない（.burst-bright は syncModeBar、.burst-keep は fieldSlot／manaSlot／手札描画が付ける。選択場面の明るさ指定は上の暗転指定より後に置き、choice-scene 側でも同じ対象を明るく残すことで、クラス付与のタイミングによらず上書きされないようにする） */
 #game.burst-dim #modeBar.burst-bright{filter:none;}
+#game.burst-dim.choice-scene #modeBar{filter:none;}
+#game.burst-dim.choice-scene .slot:not(.choice-dim),#game.burst-dim.choice-scene .handcard:not(.choice-dim){filter:none;}
 /* オーディンの大技発動後、攻撃／ターン終了まで画面が暗くなっている間も、「戦闘フェイズへ」ボタンだけは暗くせず元の明るさで表示する（.burst-dim-odin は applyBeastBurstDim がオーディンの暗転中だけ #game に付ける。アクションバー自体ではなく中の要素へ暗転をかけているのは、このボタンだけを外せるようにするため。「ターン終了」ボタンや「処理中…」表示は従来通り暗くなる） */
 #game.burst-dim.burst-dim-odin .actionbar>button[data-act="toBattle"]{filter:none;}
 @media (prefers-reduced-motion: reduce){
 #game.burst-dim .board::before,#game.burst-dim #fieldArea::before,#game.burst-dim .board::after{transition:opacity 1.5s ease;}
-#game.burst-dim .slot:not(.burst-keep),#game.burst-dim .side-label,#game.burst-dim .cpu-hand img,#game.burst-dim .handcard,#game.burst-dim .hand-empty,#game.burst-dim .topbar,#game.burst-dim .actionbar>*,#game.burst-dim #modeBar{transition:none;}}
+#game.burst-dim .slot:not(.burst-keep),#game.burst-dim .side-label,#game.burst-dim .cpu-hand img,#game.burst-dim .handcard:not(.burst-keep),#game.burst-dim .hand-empty,#game.burst-dim .topbar,#game.burst-dim .actionbar>*,#game.burst-dim #modeBar{transition:none;}}
 /* ---- 召喚獣イフリートの大技：炎の渦 ----
    前動作の暗転で下のカード3枚を送り終えた直後、イフリートのカードから
    炎の渦がド派手に立ち上る専用演出（playIfritFlameVortexFx）。
@@ -4953,7 +4955,7 @@ C:{name:"Babylon Arts", cards:[
 {id:"c-gear", name:"ギア・メッセンジャー", rank:0, power:1, n:2, fx:"gear", txt:"このカードが召喚された時、手札の墓地効果が【リバース・バトル】のカード1枚を墓地トップに置くことができる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"c-spread", name:"マナ・スプレッド", rank:0, power:2, n:2, fx:"spread", txt:"このカードが相手の攻撃を受けて破壊された時、相手に2ダメージを与える。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"c-relic", name:"レリック・ファクター", rank:0, power:1, n:2, fx:"relic", txt:"このカードが召喚された時、このカードをデッキの底に戻し、さらに自分の墓地の底のカード1枚をデッキの底に戻して、手札のRANK0のカード1枚をモンスターとして自分のフィールドゾーンに召喚できる。", grave:["life",1], gtxt:"墓地トップに置かれた時、マナカードを1枚消費することで、自分の墓地の底にあるカードを2枚デッキの底に戻すことができる。"},
-{id:"c-gardner", name:"リフレクト・ガードナー", rank:0, power:2, n:2, fx:"gardner", txt:"【リバース・バトル】が発動している場合、戦闘によって発生する自分への超過ダメージは全て相手プレイヤーが受ける。このカードは攻撃できない。ターン終了時に手札のカードを1枚捨てなければ、このカードは破壊される。", grave:["life",1], gtxt:"墓地トップに置かれた時、マナカードを1枚消費することで、自分の墓地の底にあるカードを2枚デッキの底に戻すことができる。"},
+{id:"c-gardner", name:"リフレクト・ガードナー", rank:0, power:1, n:2, fx:"gardner", txt:"【リバース・バトル】が発動している場合、戦闘によって発生する自分への超過ダメージは全て相手プレイヤーが受ける。このカードは攻撃できない。ターン終了時に手札のカードを1枚捨てなければ、このカードは破壊される。", grave:["life",1], gtxt:"墓地トップに置かれた時、マナカードを1枚消費することで、自分の墓地の底にあるカードを2枚デッキの底に戻すことができる。"},
 {id:"c-pegasus", name:"ライジング・ペガサス", rank:1, power:2, n:2, fx:"pegasus", txt:"相手のフィールドゾーンにモンスターが存在する場合でも、このカードは相手プレイヤーにダイレクトアタックできる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"c-unicorn", name:"スパーク・ユニコーン", rank:1, power:3, n:2, fx:"unicorn", txt:"このカードが召喚された時、自分のフィールドゾーンのモンスター1体のPOWERをターン終了時まで0にして、そのモンスターの元々のPOWERの数だけ、相手にダメージを与えることができる。", grave:["mana",0], gtxt:"墓地トップに置かれた時、マナゾーンに空きがあればマナカードとしてセットできる。"},
 {id:"c-mirror", name:"ミラー・ウイング", rank:1, power:2, n:2, fx:"mirror", txt:"【リバース・バトル】が発動している場合、このカードの戦闘によって発生する自分への超過ダメージは全て相手プレイヤーが受ける。", grave:["reverse",0], gtxt:"墓地トップに置かれている場合、全ての戦闘でPOWERの低いカードが戦闘に勝利する。POWERの差分による超過ダメージは戦闘に勝利したプレイヤーが受ける。"},
@@ -5266,7 +5268,7 @@ let animariaBgOn = false; // 創造神アニマリア召喚済みで、盤面の
 let diamondT0 = {}; // uid -> そのモンスターがフィールドに現れた時刻（デコイ／ステルスの菱形演出の位相アンカー：再描画のたびに経過時間から負のanimation-delayを算出し、処理を挟んでも召喚時を起点とする1秒周期の途中から再開させる）
 let diamondShown = {}; // uid -> アンカー時刻（現在菱形が表示されているモンスター。render()のたびに再構築し、菱形SEのスケジューラが参照する）
 let ramuhCurrentShown = {}; // uid -> アンカー時刻（ラムウ大技でPOWERが6にされ、紫色の電流が定期的に流れているカード。render()のたびに再構築し、電流SEのスケジューラが参照する）
-let beastBurstDim = null; // {side, uid, fx, level, cur, raf, rampStarted, clones, coverClones, glowOff} 召喚獣の大技の前動作暗転中：発動した召喚獣の側とuidと固有効果ID（fx。フェニックスの大技中にマナコスト選択の案内バーと自分のマナゾーンのカードを暗くしない判定に使う）、送った枚数（level、モーション軽減時の段階用）、現在の明度・彩度（cur。1枚目を送り始めた時点から最終値までシームレスに徐々に落とす。暗転が進むほど召喚獣イラストもシームレスに白く光り、効果発動の点滅開始時に glowOff で消灯する）
+let beastBurstDim = null; // {side, uid, fx, level, cur, raf, rampStarted, clones, coverClones, glowOff} 召喚獣の大技の前動作暗転中：発動した召喚獣の側とuidと固有効果ID（fx。オーディンの「戦闘フェイズへ」ボタンを暗くしない判定等に使う）、送った枚数（level、モーション軽減時の段階用）、現在の明度・彩度（cur。1枚目を送り始めた時点から最終値までシームレスに徐々に落とす。暗転が進むほど召喚獣イラストもシームレスに白く光り、効果発動の点滅開始時に glowOff で消灯する）
 const diamondSeCycle = {}; // uid -> 菱形SEを最後に鳴らした周期番号（周期の切り替わり検出用）
 const ramuhCurrentSeCycle = {}; // uid -> ラムウ大技の電流SEを最後に鳴らした周期番号（周期の切り替わり検出用）
 let kongAloneState = {0:false, 1:false}; // side -> その側のフィールドゾーンにヴァルカンコング単体でいる状態か（「単体になった瞬間」の波動を一度だけ出すための遷移検出）
@@ -5280,7 +5282,9 @@ const $ = s=>document.querySelector(s);
    表示されるまで待つ用途）。暗転中に別の遷移が要求された場合は、同じ
    暗転の中で順に実行してから明転するため、二重に暗転したり途中の画面が
    一瞬見えたりしない。明転中に要求された場合は、その場から再び暗転する。
-   演出オフ／モーション軽減時は即時切り替えにする */
+   演出オフ／モーション軽減時は即時切り替えにする。明転の途中で
+   演出オフ／モーション軽減へ切り替わった状態で要求された場合も、
+   明転完了のタイマーに任せずキューをその場で実行し、Promiseを解決する */
 let sceneFadeState=null;
 function sceneFadeInstant(){
 return (typeof SET!=="undefined"&&SET.anim==="off")
@@ -5300,12 +5304,19 @@ item.resolve();
 if(sceneFadeState!==state) return;
 }
 if(sceneFadeState!==state) return;
+if(state.instantDrain){ /* 明転中に即時切り替えへ移った分：明転へ戻さずここで終える */
+sceneFadeState=null;
+ov.classList.remove("on","blocking");
+ov.style.transitionDuration="";
+return;
+}
 const dur=sceneFadeDurations();
 state.phase="in";
 ov.style.transitionDuration=dur.into+"ms";
 ov.classList.remove("on");
 state.timer=setTimeout(()=>{
 if(sceneFadeState!==state) return;
+if(state.queue.length){ sceneFadeProcessQueue(); return; } /* 保険：明転中に積まれた分が残っていたら捨てずに実行する */
 sceneFadeState=null;
 ov.classList.remove("blocking");
 ov.style.transitionDuration="";
@@ -5315,7 +5326,21 @@ function sceneFadeTransition(change){
 const run=async()=>{ try{ await change(); }catch(e){ console.error(e); } };
 const ov=$("#sceneFade");
 if(!ov||sceneFadeInstant()){
-if(sceneFadeState) return new Promise(resolve=>{ sceneFadeState.queue.push({run, resolve}); });
+if(sceneFadeState){
+const state=sceneFadeState;
+const queued=new Promise(resolve=>{ state.queue.push({run, resolve}); });
+if(state.phase==="in"){
+/* 明転中はキューを処理する側が既に終わっており、残るのは明転完了の
+   タイマーだけのため、そのまま積むと遷移が実行されずPromiseも解決しない。
+   明転を打ち切ってキューを即時実行へ切り替える（以降に積まれた分も
+   同じ処理で順に実行される） */
+clearTimeout(state.timer); state.timer=null;
+state.phase="hold"; state.instantDrain=true;
+if(ov){ ov.classList.remove("on","blocking"); ov.style.transitionDuration=""; }
+sceneFadeProcessQueue();
+}
+return queued;
+}
 return run();
 }
 return new Promise(resolve=>{
@@ -10054,10 +10079,10 @@ const targetCls=((mode && mode.type==="target" && p===mode.foeSide && m && mode.
 const dimCls=boardChoiceDim("field", p, i, m)? " choice-dim":""; /* 選択場面では選択肢以外のマスを少し暗くする */
 /* 召喚獣の大技の前動作暗転中は、発動した召喚獣カードと相手フィールドゾーンの
    カードだけ明度を落とさない（.burst-keep）。空きマスはカードではないため
-   通常は暗くするが、フェニックスの大技中に【リザレクション】でフェニックスを
-   召喚するマスを選ぶ場面では、召喚可能で白く明滅しているマス
-   （slotChoiceCls）も明度を落とさず元の明るさで明滅させる */
-const keepCls=(beastBurstDim && ((m && (p!==beastBurstDim.side || m.uid===beastBurstDim.uid)) || (beastBurstDim.fx==="s2-phoenix" && slotChoiceCls)))? " burst-keep":"";
+   通常は暗くするが、暗転中に選択場面へ入った時は、どの召喚獣の大技でも
+   選べるマス／カード（召喚するマス・攻撃側と攻撃対象・コストや対象の候補。
+   choice-dim でないもの）も明度を落とさない */
+const keepCls=(beastBurstDim && ((m && (p!==beastBurstDim.side || m.uid===beastBurstDim.uid)) || (boardChoiceActive() && !dimCls)))? " burst-keep":"";
 /* 大技の前動作暗転中は、発動した召喚獣のイラストにイメージカラーの被せ
    （.burst-wash）を重ね、暗転が進むほどシームレスにその色で光らせる
    （不透明度は #game の --bw、色は --bcore／--brgb で駆動し、再描画で
@@ -10239,11 +10264,12 @@ function manaSlot(p, i){
 const pl=G.players[p], m=pl.mana[i];
 let cls="manaslot", attrs='data-act="mana" data-side="'+p+'" data-idx="'+i+'"';
 const dimCls=boardChoiceDim("mana", p, i, m)? " choice-dim":"";
-/* フェニックスの大技の暗転中に【リザレクション】のマナコスト選択へ入った時は、
-   案内バーと同じく自分のマナゾーンのカードも明度を落とさず元の明るさで表示する
-   （.burst-keep。空きマスはカードではないため暗くする。選択済みの picked の
-   明度は通常のマナコスト選択と同じ） */
-const keepCls=(beastBurstDim && beastBurstDim.fx==="s2-phoenix" && mode && mode.type==="manaPay" && p===0 && m)? " burst-keep":"";
+/* 大技の暗転中にマナ候補を選ぶ場面（【リザレクション】／【ライフ・ゲイン】／
+   【ファイナル・サモン】等のマナコスト選択や召喚コスト選択）へ入った時は、
+   どの召喚獣の大技でも案内バーと同じく選べるマナカードも明度を落とさず
+   元の明るさで表示する（.burst-keep。空きマスは候補ではないため暗くする。
+   選択済みの picked の明度は通常のマナコスト選択と同じ） */
+const keepCls=(beastBurstDim && m && boardChoiceActive() && !dimCls)? " burst-keep":"";
 if(mode && (mode.type==="cost"||mode.type==="manaPay") && p===0 && m) cls+= mode.picked.find(x=>x.kind==="mana"&&x.idx===i)? " picked":" selectable";
 if(!m) return slotHTML(zoneEmptyHTML("MANA"), cls+dimCls, attrs);
 const mFlash = (manaFlash && manaFlash.side===p && manaFlash.idx===i)? " mana-flash":"";
@@ -10407,7 +10433,9 @@ const canSum = G.turn===0 && G.phase==="summon" && summonAvailable(G.players[0])
    （他の手札・盤面は choice-dim で暗くし、召喚するカードと置く場所を強調する） */
 const isSummoningHand = !!(mode && (mode.type==="cost"||mode.type==="manaPay"||mode.type==="summonSlot") && mode.summonUid!=null && c.uid===mode.summonUid);
 const handDim = G.turn===0 && G.phase==="summon" && !canSum && !isSummoningHand && !isOwnPickHand; /* 対象にできる手札は召喚フェイズ中でも暗くしない */
-return '<button type="button" class="handcard'+(isSel?" sel":"")+(canSum?" can-summon":"")+(isOwnPickHand?" targetable":"")+(isDetailHand?" detail-hand-view":"")+(handDim?" art-dim":"")+(handHiddenUids.has(c.uid)?" hand-arriving":"")+((boardChoiceActive()&&!isSummoningHand&&!isOwnPickHand)?" choice-dim":"")+'" data-act="hand" data-idx="'+i+'" data-rank="'+d.rank+'" aria-label="'+esc(d.name)+' RANK '+d.rank+'（タップで詳細）">'
+const handChoiceDim = boardChoiceActive()&&!isSummoningHand&&!isOwnPickHand;
+const handKeepCls = (beastBurstDim && boardChoiceActive() && !handChoiceDim)? " burst-keep":""; /* 大技の暗転中の選択場面では、選べる手札（対象の候補・召喚するモンスター）も明度を落とさない */
+return '<button type="button" class="handcard'+(isSel?" sel":"")+(canSum?" can-summon":"")+(isOwnPickHand?" targetable":"")+(isDetailHand?" detail-hand-view":"")+(handDim?" art-dim":"")+(handHiddenUids.has(c.uid)?" hand-arriving":"")+(handChoiceDim?" choice-dim":"")+handKeepCls+'" data-act="hand" data-idx="'+i+'" data-rank="'+d.rank+'" aria-label="'+esc(d.name)+' RANK '+d.rank+'（タップで詳細）">'
 +'<img class="hart" src="assets/'+d.id+'.jpg" alt="">'
 +'<span class="hshade"></span>'
 +'<span class="hname">'+esc(d.name)+'</span>'
@@ -10586,7 +10614,7 @@ return false;
 function syncModeBar(){
 const gameElForChoice=$("#game"); if(gameElForChoice) gameElForChoice.classList.toggle("choice-scene", boardChoiceActive());
 const bar=$("#modeBar"); if(!bar) return;
-bar.classList.toggle("burst-bright", !!(beastBurstDim && beastBurstDim.fx==="s2-phoenix" && mode && (mode.type==="manaPay"||mode.type==="summonSlot"))); /* フェニックスの大技の暗転中に【リザレクション】のマナコスト選択・続く召喚するマスの選択へ入った時は、案内バーの明度を落とさない */
+bar.classList.toggle("burst-bright", !!(beastBurstDim && boardChoiceActive())); /* 大技の暗転中に選択場面へ入った時は、どの召喚獣の大技でも案内バー（確定ボタン含む）の明度を落とさない */
 /* 解説ウィンドウ（通知）は原則として相手のマナゾーンとフィールドゾーンの中間に出し、案内バーが相手側に出る場面ではぶつからないよう上へ寄せる（召喚する場所の選択では縮小もする。相手フィールドゾーンのカードを選ぶ場面では、解説ウィンドウも案内バーも全て相手マナゾーン上に出す。positionNoticePanel。cost-openクラスは互換のため保持） */
 const ntEl=$("#notice"); if(ntEl) ntEl.classList.toggle("cost-open", !!(mode && (mode.type==="cost"||mode.type==="manaPay")));
 syncNoticeSide();
@@ -29465,6 +29493,7 @@ artPreload(srcs, true);
    ビットマップを全件抱え込まない。対戦画面を離れたら clearArtWarm で
    空にして、タイトル画面側に保持を残さない */
 let artWarmSig="", artWarmAt=0;
+let artWarmGen=0; /* 対戦用イラスト保持の世代番号。loadBattleArt の開始と clearArtWarm（対戦画面を離れた時）で進め、古い読み込みが後から完了しても保持用DOMと固定保持を復活させない・新しい対戦分を上書きしないために使う */
 const artWarmImgs={}; /* src -> #artWarm 内の img */
 function artWarmBox(){
 let box=document.getElementById("artWarm");
@@ -29522,8 +29551,15 @@ return Array.from(new Set(srcs));
    間隔を空けて最大4回まで再試行し、それでも駄目なら settled として
    進む（#artWarm の img と表示時の通常読み込みで後追いする）。
    回線が止まった場合の保険として全体で90秒を上限とし、その時点で
-   未完了分は先読みキューへ回して後追いさせる */
+   未完了分は先読みキューへ回して後追いさせる。
+   読み込み中に新しい対戦の読み込みが始まった場合や対戦画面を離れた
+   場合（clearArtWarm で世代が進む／G が差し替わる／離脱で G.over に
+   なったまま対戦画面が隠れている場合）は、完了しても保持用DOMと
+   固定保持へは反映せず、最新分だけを保持する。CPU戦・オンラインの
+   ホスト側・ゲスト側はいずれも waitBattleAssetsReady 経由でここを通る */
 function loadBattleArt(){
+const gen=++artWarmGen; /* この読み込みの世代（開始時点で最新にする） */
+const battleG=(typeof G!=="undefined")? G: null; /* この読み込みが属する対戦 */
 const srcs=battleArtSrcs();
 artPinnedSrcs=new Set(srcs);
 artPreloadQueue=artPreloadQueue.filter(s=>srcs.indexOf(s)<0); /* キュー側との二重読み込みを避ける */
@@ -29533,9 +29569,27 @@ let ready=0, settled=0, idx=0, finished=false;
 return new Promise(function(resolve){
 const finish=function(){
 if(finished) return; finished=true;
+const gameEl=document.getElementById("game");
+const stale=gen!==artWarmGen /* 新しい読み込み開始／対戦画面を離れた（clearArtWarm） */
+|| (typeof G!=="undefined" && G!==battleG) /* 既に別の対戦へ移っている */
+|| !!(battleG && battleG.over && !(gameEl && gameEl.style.display==="flex")); /* 対戦画面表示前に離脱した（ホスト側で画面がまだ出ていない間に相手が退出した場合等。決着後も対戦画面が出ている間は通常通り保持する） */
+if(stale){
+if(gen===artWarmGen){
+/* 最新世代のまま離脱した場合（新しい読み込みも clearArtWarm も経ていない）は、
+   読み込み開始時に張った固定保持と保持分をここで解く。既に別の対戦へ
+   移っている場合は、その対戦で使う分だけ残して旧デッキ分を外す */
+const keepSrcs=(typeof G!=="undefined"&&G&&G!==battleG)? battleArtSrcs(): [];
+for(const src of srcs){ if(keepSrcs.indexOf(src)<0){ if(artWarmImgs[src]){ artWarmImgs[src].remove(); delete artWarmImgs[src]; } artPinnedSrcs.delete(src); } }
+if(!keepSrcs.length) artPinnedSrcs=new Set();
+artWarmSig="";
+}
+resolve({total:srcs.length, ready:ready}); return;
+} /* 古い読み込みでは保持用DOM・固定保持を復活／上書きしない */
 const rest=srcs.filter(s=>!artPreloadDone.has(s));
 if(rest.length) artPreload(rest, true); /* 上限で切り上げた分は後追いで読み込む */
+artPinnedSrcs=new Set(srcs); /* 固定保持はこの対戦分だけにそろえる（読み込み中に温め直しで混ざった前対戦分を残さない） */
 try{ syncArtWarm(srcs); }catch(e){} /* 読み込んだ全てを保持用DOMへ移し、対戦中ずっとデコード済みのまま保つ */
+artWarmSig=""; /* 対戦開始後の warmNextArt で、表示時点で必要な一式を改めて見直させる */
 const decodes=srcs.map(function(src){ const im=artWarmImgs[src]; return (im&&im.decode)? im.decode().catch(function(){}) : Promise.resolve(); });
 Promise.race([Promise.all(decodes), new Promise(function(r){ setTimeout(r,5000); })]).then(function(){ resolve({total:srcs.length, ready:ready}); }); /* 保持用img側のデコード完了まで待ってから対戦へ進む（保険上限5秒） */
 };
@@ -29605,6 +29659,8 @@ setTimeout(fin, timeoutMs||240);
 function warmNextArt(){
 try{
 if(typeof G==="undefined"||!G||!G.players) return;
+const gameEl=document.getElementById("game");
+if(!gameEl||gameEl.style.display!=="flex") return; /* 対戦画面を離れた後の再描画等で保持用DOMと固定保持を復活させない（対戦開始前の保持は loadBattleArt の完了時、画面表示時は表示監視側の呼び出しで行う） */
 const uniq=battleArtSrcs();
 const sig=uniq.slice().sort().join("|"), now=Date.now(); /* カードがゾーン間を移動して並びが変わっただけでは見直さない（集合が変わった時だけ） */
 if(sig===artWarmSig&&now-artWarmAt<20000) return; /* 変化なし：render() の頻回呼び出しでDOMを触らない */
@@ -29618,6 +29674,7 @@ else if(im.complete&&im.naturalWidth>0){ artPreloadDone.add(src); retainArtPrelo
 }catch(e){}
 }
 function clearArtWarm(){
+artWarmGen++; /* 読み込み中の loadBattleArt が後から完了しても保持を復活させない */
 try{
 for(const src of Object.keys(artWarmImgs)){ artWarmImgs[src].remove(); delete artWarmImgs[src]; }
 artWarmSig=""; artWarmAt=0;
